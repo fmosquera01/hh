@@ -536,6 +536,43 @@ if (!$embedded && ($quoteSearch !== '' || $quoteStatusFilter !== '')) {
         return str_contains($haystack, $needle);
     }));
 }
+// Las cotizaciones generales (activos que no son Hand Held) se almacenan en
+// una tabla distinta; incluir aquí sus borradores sin mezclar ambos flujos.
+$generalDraftQuotes = [];
+if (!$embedded) {
+    $generalRows = [];
+    foreach ($DB->request([
+        'SELECT' => '*', 'FROM' => 'glpi_plugin_hh_general_quotes',
+        'WHERE' => ['status' => 'draft'], 'ORDER' => ['date_creation DESC', 'id DESC'],
+    ]) as $generalRow) {
+        $type = (string) ($generalRow['itemtype'] ?? '');
+        $assetId = (int) ($generalRow['items_id'] ?? 0);
+        if ($assetId < 1 || !class_exists($type)) continue;
+        $assetObject = new $type();
+        if (!$assetObject->getFromDB($assetId) || !$assetObject->can($assetId, READ)) continue;
+        if ($type === 'Phone') {
+            $phoneTypeId = (int) ($assetObject->fields['phonetypes_id'] ?? 0);
+            if (RepairWorkflow::normalize(Reports::dropdownName('glpi_phonetypes', $phoneTypeId)) === 'handheld') continue;
+        }
+        $assetName = trim((string) ($assetObject->fields['name'] ?? ''));
+        $generalRow['_asset_label'] = ($assetName !== '' ? $assetName : $type) . ' (#' . $assetId . ')';
+        $generalRows[] = $generalRow;
+    }
+    $needle = mb_strtolower($quoteSearch);
+    foreach ($generalRows as $generalRow) {
+        if ($needle !== '') {
+            $haystack = mb_strtolower(implode(' ', [
+                (string) ($generalRow['quote_number'] ?? ''),
+                (string) ($generalRow['supplier_name_snapshot'] ?? ''),
+                (string) ($generalRow['description'] ?? ''),
+                (string) ($generalRow['items_id'] ?? ''),
+                (string) ($generalRow['_asset_label'] ?? ''),
+            ]));
+            if (!str_contains($haystack, $needle)) continue;
+        }
+        $generalDraftQuotes[] = $generalRow;
+    }
+}
 $catalogItems = [];
 foreach (hhQRows('glpi_plugin_hh_items', ['is_active' => 1], ['*'], ['name ASC']) as $item) {
     $maps = hhQRows('glpi_plugin_hh_itemtypes', ['plugin_hh_items_id' => (int)$item['id']]);
@@ -840,6 +877,22 @@ if (!$embedded) Html::header(__('Cotizaciones', 'hh'), $_SERVER['PHP_SELF'], 'pl
   <?php if ($draftCount === 0): ?><tr><td colspan="7" class="text-center text-muted p-4">No hay borradores pendientes. Puede crear una cotización nueva.</td></tr><?php endif; ?>
   </tbody></table></div>
  </div>
+ <?php if (!$embedded): ?>
+ <div class="card hh-section mb-4">
+  <div class="hh-section-head"><div><h3 class="card-title mb-0">Cotizaciones en borrador · Otros activos</h3><small class="text-muted">Cotizaciones de activos que no utilizan el flujo Hand Held.</small></div></div>
+  <div class="table-responsive"><table class="table table-hover table-striped mb-0">
+   <thead><tr><th>N.º</th><th>Fecha</th><th>Activo</th><th>Proveedor</th><th>Descripción</th><th class="text-end">Total</th><th>Acción</th></tr></thead><tbody>
+   <?php foreach ($generalDraftQuotes as $generalQuote): ?>
+    <tr><td><strong><?=hhQe((string)($generalQuote['quote_number'] ?: ('COT-' . (int)$generalQuote['id'])))?></strong><div class="small text-muted">Borrador</div></td>
+     <td><?=hhQe((string)($generalQuote['quote_date'] ?? ''))?></td><td><?=hhQe((string)$generalQuote['itemtype'])?><div class="small text-muted"><?=hhQe((string)$generalQuote['_asset_label'])?></div></td>
+     <td><?=hhQe((string)($generalQuote['supplier_name_snapshot'] ?? '—'))?></td><td><?=hhQe((string)($generalQuote['description'] ?? '—'))?></td>
+     <td class="text-end fw-bold"><?=hhQe((string)($generalQuote['currency'] ?? 'USD'))?> <?=number_format((float)($generalQuote['total_amount'] ?? 0),2)?></td>
+     <td><a class="btn btn-sm btn-primary" href="/plugins/hh/front/general_quotes.php?itemtype=<?=rawurlencode((string)$generalQuote['itemtype'])?>&items_id=<?=(int)$generalQuote['items_id']?>&edit=<?=(int)$generalQuote['id']?>">Abrir / editar</a></td></tr>
+   <?php endforeach; ?>
+   <?php if ($generalDraftQuotes === []): ?><tr><td colspan="7" class="text-center text-muted p-4">No hay borradores de otros activos.</td></tr><?php endif; ?>
+   </tbody></table></div>
+ </div>
+ <?php endif; ?>
 </div>
 <script>
 (() => {
