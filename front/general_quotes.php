@@ -94,7 +94,7 @@ if ($downloadId !== false && $downloadId > 0) {
     exit;
 }
 $backPage = $view === 'history' ? 'history.php' : 'quotes.php';
-$backUrl = '/plugins/hh/front/' . $backPage . '?embedded=1&itemtype=' . rawurlencode($itemtype) . '&items_id=' . (int) $itemsId . '&view=' . rawurlencode($view);
+$backUrl = !$embedded ? '/plugins/hh/front/quotes.php' : ('/plugins/hh/front/' . $backPage . '?embedded=1&itemtype=' . rawurlencode($itemtype) . '&items_id=' . (int) $itemsId . '&view=' . rawurlencode($view));
 $e = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $money = static fn($value): string => '$' . number_format((float) $value, 2, '.', ',');
 $ivaRate = 15.0;
