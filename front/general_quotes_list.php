@@ -114,6 +114,8 @@ foreach ($rows as $row) {
     $key = (string) ($row['status'] ?? '');
     if (isset($stats[$key])) {
         $stats[$key]++;
+    } elseif ($key === 'selected') {
+        $stats['approved']++;
     }
 }
 
