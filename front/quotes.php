@@ -5,6 +5,7 @@ use GlpiPlugin\Hh\Dashboard;
 use GlpiPlugin\Hh\Rights;
 use GlpiPlugin\Hh\RepairAlerts;
 use GlpiPlugin\Hh\RepairWorkflow;
+use GlpiPlugin\Hh\Reports;
 
 include('../../../inc/includes.php');
 
