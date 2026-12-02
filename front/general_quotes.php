@@ -469,8 +469,8 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
  }
  root.addEventListener('input',update);root.querySelector('#gq-mode')?.addEventListener('change',update);update();
  // El iframe informa su altura al contenedor para evitar un segundo scroll vertical.
- const notifyParent=()=>{const height=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);window.parent.postMessage({type:'hh-gq-resize',height:height+8},window.location.origin);};
- if(window.parent!==window){notifyParent();if('ResizeObserver' in window){new ResizeObserver(notifyParent).observe(document.body);}window.addEventListener('load',notifyParent);window.addEventListener('resize',notifyParent);new MutationObserver(notifyParent).observe(root,{childList:true,subtree:true,attributes:true});}
+const notifyParent=()=>{if(window.parent===window)return;const height=Math.ceil(root.getBoundingClientRect().bottom+window.scrollY+8);if(height>0&&Math.abs(height-lastReportedHeight)>2){lastReportedHeight=height;window.parent.postMessage({type:'hh-gq-resize',height},window.location.origin);}};
+let lastReportedHeight=0;let resizeQueued=false;const scheduleNotify=()=>{if(resizeQueued)return;resizeQueued=true;requestAnimationFrame(()=>{resizeQueued=false;notifyParent();});};if(window.parent!==window){scheduleNotify();if('ResizeObserver' in window){new ResizeObserver(scheduleNotify).observe(root);}window.addEventListener('load',scheduleNotify);window.addEventListener('resize',scheduleNotify);new MutationObserver(scheduleNotify).observe(root,{childList:true,subtree:true,attributes:true,characterData:true});}
 })();
 </script>
 
