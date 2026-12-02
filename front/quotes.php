@@ -13,6 +13,24 @@ global $DB;
 $embedded = (($_GET['embedded'] ?? '') === '1');
 $contextItemType = (string)($_GET['itemtype'] ?? '');
 $contextItemsId = (int)($_GET['items_id'] ?? 0);
+if ($embedded && $contextItemType !== '' && $contextItemsId > 0) {
+    $isHandheldContext = false;
+    if ($contextItemType === 'Phone') {
+        $phoneTypeId = 0;
+        foreach ($DB->request(['SELECT' => ['phonetypes_id'], 'FROM' => 'glpi_phones', 'WHERE' => ['id' => $contextItemsId, 'is_deleted' => 0], 'LIMIT' => 1]) as $phoneRow) {
+            $phoneTypeId = (int) ($phoneRow['phonetypes_id'] ?? 0);
+            break;
+        }
+        $isHandheldContext = RepairWorkflow::normalize(Reports::dropdownName('glpi_phonetypes', $phoneTypeId)) === 'handheld';
+    }
+    if (!$isHandheldContext) {
+        $_REQUEST['itemtype'] = $contextItemType;
+        $_REQUEST['items_id'] = $contextItemsId;
+        $_REQUEST['embedded'] = 1;
+        require __DIR__ . '/general_quotes.php';
+        exit;
+    }
+}
 $contextAssetName = ($embedded && $contextItemType === 'Phone' && $contextItemsId > 0) ? hhQAssetLabel('Phone', $contextItemsId) : '';
 $purchaseValue = null;
 $policy = RepairAlerts::getPolicy();
