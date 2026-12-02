@@ -516,6 +516,25 @@ $allQuotes = hhQRows('glpi_plugin_hh_quotes', $quoteCriteria, ['*'], ['date_mod 
 $allQuotes = array_values(array_filter($allQuotes, static fn(array $quote): bool =>
     hhQAssetLabel((string)($quote['itemtype'] ?? ''), (int)($quote['items_id'] ?? 0)) !== ''
 ));
+$quoteSearch = $embedded ? '' : trim((string) ($_GET['q'] ?? ''));
+$quoteStatusFilter = $embedded ? '' : trim((string) ($_GET['status'] ?? ''));
+if (!$embedded && ($quoteSearch !== '' || $quoteStatusFilter !== '')) {
+    $needle = mb_strtolower($quoteSearch);
+    $allQuotes = array_values(array_filter($allQuotes, static function (array $quote) use ($needle, $quoteStatusFilter): bool {
+        if ($quoteStatusFilter !== '' && (string) ($quote['status'] ?? '') !== $quoteStatusFilter) return false;
+        if ($needle === '') return true;
+        $asset = hhQAssetLabel((string) ($quote['itemtype'] ?? ''), (int) ($quote['items_id'] ?? 0));
+        $haystack = mb_strtolower(implode(' ', [
+            (string) ($quote['name'] ?? ''),
+            (string) ($quote['supplier_name_snapshot'] ?? ''),
+            (string) ($quote['supplier_quote_number'] ?? ''),
+            (string) ($quote['guide_number'] ?? ''),
+            $asset,
+            (string) ($quote['items_id'] ?? ''),
+        ]));
+        return str_contains($haystack, $needle);
+    }));
+}
 $catalogItems = [];
 foreach (hhQRows('glpi_plugin_hh_items', ['is_active' => 1], ['*'], ['name ASC']) as $item) {
     $maps = hhQRows('glpi_plugin_hh_itemtypes', ['plugin_hh_items_id' => (int)$item['id']]);
@@ -799,6 +818,17 @@ if (!$embedded) Html::header(__('Cotizaciones', 'hh'), $_SERVER['PHP_SELF'], 'pl
   </div>
  </div>
 
+ <?php if (!$embedded): ?>
+ <form method="get" class="card mb-2">
+  <div class="card-body p-3">
+   <div class="row g-2 align-items-end">
+    <div class="col-md-7"><label class="form-label">Buscar cotización, proveedor o activo</label><input class="form-control" name="q" value="<?=hhQe($quoteSearch)?>" placeholder="Número, proveedor, guía, serie o activo"></div>
+    <div class="col-md-3"><label class="form-label">Estado</label><select class="form-select" name="status"><option value="">Todos</option><option value="draft" <?=$quoteStatusFilter==='draft'?'selected':''?>>Borrador</option><option value="approved" <?=$quoteStatusFilter==='approved'?'selected':''?>>Aprobada</option><option value="rejected" <?=$quoteStatusFilter==='rejected'?'selected':''?>>Rechazada</option></select></div>
+    <div class="col-md-2 d-flex gap-2"><button class="btn btn-primary" type="submit">Filtrar</button><a class="btn btn-outline-secondary" href="/plugins/hh/front/quotes.php">Limpiar</a></div>
+   </div>
+  </div>
+ </form>
+ <?php endif; ?>
  <?php if ($repeatWarning !== null): ?><div class="alert alert-warning"><strong>Alerta de reparación recurrente:</strong> este activo regresó de una reparación hace <?= (int)$repeatWarning['days'] ?> día(s) (<?=hhQe($repeatWarning['returned_at'])?>), dentro del período configurado de <?= (int)$repeatWarning['window'] ?> días. Revise garantía, diagnóstico y conveniencia antes de aprobar.</div><?php endif; ?>
   <div class="card hh-section mb-4">
   <div class="hh-section-head d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h3 class="card-title mb-0">Cotizaciones en borrador</h3><small class="text-muted">Cotizaciones pendientes de aprobación o rechazo. Las aprobadas y rechazadas se consultan en Historial.</small></div><?php if ($embedded && $isEligibleForQuote): ?><a class="btn btn-sm btn-primary" href="/plugins/hh/front/quotes.php?embedded=1&itemtype=<?=rawurlencode($contextItemType)?>&items_id=<?=$contextItemsId?>&new=1">Nueva cotización</a><?php endif; ?></div>
