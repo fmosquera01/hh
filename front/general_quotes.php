@@ -397,7 +397,7 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
 @media(max-width:420px){.hh-gq .row>[class*="col-"]{grid-column:span 12}.hh-gq .row>.col-6{grid-column:span 6}.hh-gq .gq-hero .d-flex{flex-direction:column}.hh-gq .gq-hero .btn{width:100%}.hh-gq .hh-gq-grand{margin-left:0;width:100%}}
 </style>
 <div class="hh-gq">
-  <?php if ($detailId > 0 && !$embedded && (int)($_GET['modal'] ?? 0) !== 1): ?><div class="mb-2"><a class="btn btn-sm btn-outline-secondary" href="<?= $e($backUrl) ?>">← Volver al historial</a></div><?php endif; ?>
+  <?php if ($detailId > 0): ?><div class="mb-2"><a class="btn btn-sm btn-outline-secondary" href="<?= $e('/plugins/hh/front/general_quotes.php?embedded=' . ($embedded ? '1' : '0') . '&itemtype=' . rawurlencode($itemtype) . '&items_id=' . (int)$itemsId . '&view=history') ?>">← Volver al historial</a></div><?php endif; ?>
   <?php if ($view !== 'history' && !$isEligibleForQuote): ?>
     <div class="alert alert-warning mb-2"><strong>No se puede crear la cotización todavía.</strong> El activo debe estar en estado <strong>REPARACIÓN Proveedor</strong> y tener un ticket de reparación asociado con el número de guía y la fecha de envío al proveedor registrados.</div>
   <?php elseif ($existingQuoteForRepair !== null): ?>
@@ -438,7 +438,7 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
   <?php if ($view === 'history' && $detailId === 0): ?>
   <div class="table-responsive"><table class="table table-sm table-striped table-hover"><thead><tr><th>Cotización</th><th>Fecha</th><th>Proveedor</th><th>Descripción</th><th>Estado</th><th>Total</th><th></th></tr></thead><tbody>
   <?php if (!$quotes): ?><tr><td colspan="7" class="text-center text-muted py-3">Todavía no hay cotizaciones en el historial de este activo.</td></tr><?php endif; ?>
-  <?php foreach ($quotes as $q): ?><tr><td><strong><?= $e($q['quote_number'] ?: ('COT-' . (int)$q['id'])) ?></strong></td><td><?= $e($q['quote_date']) ?></td><td><?= $e($q['supplier_name_snapshot']) ?></td><td><?= $e($q['description']) ?></td><td><span class="status status-<?= $e($q['status']) ?>"><?= $e(['draft'=>'Borrador','pending'=>'Pendiente','approved'=>'Aprobada','rejected'=>'Rechazada','selected'=>'Proveedor seleccionado','cancelled'=>'Cancelada'][(string)$q['status']] ?? ucfirst((string)$q['status'])) ?></span></td><td><?= $e($q['currency']) ?> <?= number_format((float)$q['total_amount'],2) ?></td><td><?php if ($embedded): ?><button class="btn btn-sm btn-outline-primary gq-open-detail" type="button" data-quote-id="<?= (int)$q['id'] ?>">Ver detalle</button><?php else: ?><a class="btn btn-sm btn-outline-primary" href="<?= $e($backUrl . '&detail=' . (int)$q['id']) ?>">Ver detalle</a><?php endif; ?></td></tr><?php endforeach; ?>
+  <?php foreach ($quotes as $q): ?><tr><td><strong><?= $e($q['quote_number'] ?: ('COT-' . (int)$q['id'])) ?></strong></td><td><?= $e($q['quote_date']) ?></td><td><?= $e($q['supplier_name_snapshot']) ?></td><td><?= $e($q['description']) ?></td><td><span class="status status-<?= $e($q['status']) ?>"><?= $e(['draft'=>'Borrador','pending'=>'Pendiente','approved'=>'Aprobada','rejected'=>'Rechazada','selected'=>'Proveedor seleccionado','cancelled'=>'Cancelada'][(string)$q['status']] ?? ucfirst((string)$q['status'])) ?></span></td><td><?= $e($q['currency']) ?> <?= number_format((float)$q['total_amount'],2) ?></td><td><a class="btn btn-sm btn-outline-primary" href="<?= $e('/plugins/hh/front/general_quotes.php?embedded=' . ($embedded ? '1' : '0') . '&itemtype=' . rawurlencode($itemtype) . '&items_id=' . (int)$itemsId . '&view=history&detail=' . (int)$q['id']) ?>">Ver detalle</a></td></tr><?php endforeach; ?>
   </tbody></table></div>
   <?php else: ?>
   <?php foreach ($quotes as $q): ?>
@@ -461,29 +461,6 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
   <?php endforeach; ?>
   <?php endif; ?>
 </div>
-<?php if ($embedded && $view === 'history' && $detailId === 0): ?>
-<div class="gq-detail-modal" id="gq-detail-modal" hidden><div class="gq-detail-backdrop" data-gq-close></div><section class="gq-detail-dialog" role="dialog" aria-modal="true" aria-label="Detalle de cotización"><header><strong>Detalle de cotización</strong><button type="button" class="gq-detail-close" data-gq-close aria-label="Cerrar">×</button></header><iframe title="Detalle de cotización" id="gq-detail-frame" src="about:blank"></iframe></section></div>
-<style>.gq-detail-modal{position:fixed;inset:0;z-index:99999;display:flex;align-items:stretch;justify-content:center;padding:2px}.gq-detail-modal[hidden]{display:none}.gq-detail-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.58)}.gq-detail-dialog{position:relative;display:flex;flex-direction:column;width:99vw;height:98vh;height:98dvh;max-height:98dvh;min-height:0;margin:auto;background:#fff;border-radius:10px;box-shadow:0 16px 48px #0004;overflow:hidden}.gq-detail-dialog header{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;padding:9px 13px;border-bottom:1px solid #dce3eb;font-size:13px;color:#17365d}.gq-detail-close{border:0;background:transparent;font-size:24px;line-height:1;color:#475569;cursor:pointer}.gq-detail-dialog iframe{display:block;flex:1 1 auto;width:100%;height:auto;min-height:0;border:0;background:#fff}@media(max-width:700px){.gq-detail-modal{padding:0}.gq-detail-dialog{width:100vw;height:100dvh;max-height:100dvh;border-radius:0}}</style>
-<script>
-(()=> {
- const modal=document.getElementById('gq-detail-modal');
- const frame=document.getElementById('gq-detail-frame');
- if(!modal||!frame)return;
- const close=()=>{modal.hidden=true;frame.src='about:blank';};
- document.addEventListener('click',e=>{
-  const btn=e.target.closest('.gq-open-detail');
-  if(btn){
-   const id=Number(btn.dataset.quoteId||0);
-   if(!id)return;
-   frame.src='/plugins/hh/front/general_quotes.php?embedded=1&itemtype=<?=rawurlencode($itemtype)?>&items_id=<?=(int)$itemsId?>&view=history&detail='+id+'&modal=1';
-   modal.hidden=false;
-  }
-  if(e.target.closest('[data-gq-close]'))close();
- });
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)close();});
-})();
-</script>
-<?php endif; ?>
 <script>
 (function(){
  const root=document.querySelector('.hh-gq'); if(!root)return;
