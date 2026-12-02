@@ -94,7 +94,8 @@ if ($downloadId !== false && $downloadId > 0) {
     exit;
 }
 $backPage = $view === 'history' ? 'history.php' : 'quotes.php';
-$backUrl = !$embedded ? '/plugins/hh/front/quotes.php' : ('/plugins/hh/front/' . $backPage . '?embedded=1&itemtype=' . rawurlencode($itemtype) . '&items_id=' . (int) $itemsId . '&view=' . rawurlencode($view));
+$returnToHistory = !$embedded && (($_GET['return_to'] ?? '') === 'history');
+$backUrl = $returnToHistory ? '/plugins/hh/front/history.php' : (!$embedded ? '/plugins/hh/front/quotes.php' : ('/plugins/hh/front/' . $backPage . '?embedded=1&itemtype=' . rawurlencode($itemtype) . '&items_id=' . (int) $itemsId . '&view=' . rawurlencode($view)));
 $e = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $money = static fn($value): string => '$' . number_format((float) $value, 2, '.', ',');
 $ivaRate = 15.0;
@@ -317,6 +318,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     Html::redirect($backUrl);
 }
 
+$detailId = max(0, (int) ($_GET['detail'] ?? 0));
 $quotes = [];
 foreach ($DB->request([
     'SELECT' => '*', 'FROM' => 'glpi_plugin_hh_general_quotes',
@@ -327,6 +329,10 @@ foreach ($DB->request([
     if ($view === 'drafts' && !in_array($rowStatus, ['draft', 'pending'], true)) { continue; }
     if ($view === 'history' && !in_array($rowStatus, ['approved', 'rejected'], true)) { continue; }
     $quotes[] = $row;
+}
+if ($detailId > 0) {
+ $quotes=array_values(array_filter($quotes,static fn(array $row):bool=>(int)$row['id']===$detailId&&in_array((string)$row['status'],['approved','rejected'],true)));
+ if($quotes===[]) Html::displayErrorAndDie('La cotización del historial no existe o no pertenece a este activo.');
 }
 $editingQuote = null;
 $editingLines = [];
@@ -380,6 +386,7 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
 </style>
 <div class="hh-gq">
   <?php if ($detailId > 0): ?><div class="mb-2"><a class="btn btn-sm btn-outline-secondary" href="<?= $e($backUrl) ?>">← Volver al historial</a></div><?php endif; ?>
+  <?php if ($detailId > 0): ?><div class="mb-2"><a class="btn btn-sm btn-outline-secondary" href="<?= $e($backUrl) ?>">← Volver al historial</a></div><?php endif; ?>
   <?php if ($view !== 'history' && !$isEligibleForQuote): ?>
     <div class="alert alert-warning mb-2"><strong>No se puede crear la cotización todavía.</strong> El activo debe estar en estado <strong>REPARACIÓN Proveedor</strong> y tener un ticket de reparación asociado con el número de guía y la fecha de envío al proveedor registrados.</div>
   <?php elseif ($existingQuoteForRepair !== null): ?>
@@ -417,6 +424,12 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
   </section>
   <?php endif; ?>
   <?php if (!$quotes): ?><div class="alert alert-light border small"><?php if ($view === 'drafts'): ?>No hay cotizaciones en borrador para este activo.<?php elseif ($view === 'history'): ?>Todavía no hay cotizaciones en el historial de este activo.<?php else: ?>Todavía no hay cotizaciones para este activo.<?php endif; ?></div><?php endif; ?>
+  <?php if ($view === 'history' && $detailId === 0): ?>
+  <div class="table-responsive"><table class="table table-sm table-striped table-hover"><thead><tr><th>Cotización</th><th>Fecha</th><th>Proveedor</th><th>Descripción</th><th>Estado</th><th>Total</th><th></th></tr></thead><tbody>
+  <?php if (!$quotes): ?><tr><td colspan="7" class="text-center text-muted py-3">Todavía no hay cotizaciones en el historial de este activo.</td></tr><?php endif; ?>
+  <?php foreach ($quotes as $q): ?><tr><td><strong><?= $e($q['quote_number'] ?: ('COT-' . (int)$q['id'])) ?></strong></td><td><?= $e($q['quote_date']) ?></td><td><?= $e($q['supplier_name_snapshot']) ?></td><td><?= $e($q['description']) ?></td><td><span class="status status-<?= $e($q['status']) ?>"><?= $e(strtoupper((string)$q['status'])) ?></span></td><td><?= $e($q['currency']) ?> <?= number_format((float)$q['total_amount'],2) ?></td><td><a class="btn btn-sm btn-outline-primary" href="<?= $e($backUrl . '&detail=' . (int)$q['id']) ?>">Ver detalle</a></td></tr><?php endforeach; ?>
+  </tbody></table></div>
+  <?php else: ?>
   <?php foreach ($quotes as $q): ?>
     <article class="card quote-card status-<?= $e($q['status']) ?>" id="quote-<?= (int) $q['id'] ?>"><div class="card-body">
       <div class="d-flex flex-wrap justify-content-between gap-2"><div><strong><?= $e($q['supplier_name_snapshot']) ?></strong> <span class="status status-<?= $e($q['status']) ?>"><?= $e(strtoupper((string) $q['status'])) ?></span><div class="text-muted small"><?= $e($q['quote_number'] ?: 'Sin número') ?> · <?= $e($q['quote_date']) ?> · <?= $e($q['description']) ?></div></div><div class="text-end"><strong><?= $e($q['currency']) ?> <?= number_format((float) $q['total_amount'], 2) ?></strong><div class="text-muted small"><?= $q['quote_mode'] === 'global' ? 'Importe global' : 'Detalle libre' ?> · Sin IVA</div></div></div>
@@ -435,6 +448,7 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
       <?php if ($q['status'] === 'selected'): ?><div class="small text-success mt-2">Proveedor seleccionado · <?= $e($q['selection_reason']) ?></div><?php endif; ?>
     </div></article>
   <?php endforeach; ?>
+  <?php endif; ?>
 </div>
 <script>
 (function(){
