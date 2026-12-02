@@ -10,6 +10,25 @@ $itemtype = (string)($_GET['itemtype'] ?? '');
 $itemsId = (int)($_GET['items_id'] ?? 0);
 $allowed = ['Computer' => 'Computadora', 'Phone' => 'Teléfono'];
 if ($embedded && (!isset($allowed[$itemtype]) || $itemsId < 1)) { $itemtype = ''; $itemsId = 0; }
+if ($embedded && isset($allowed[$itemtype]) && $itemsId > 0) {
+    $isHandheldContext = false;
+    if ($itemtype === 'Phone') {
+        $phoneTypeId = 0;
+        foreach ($DB->request(['SELECT' => ['phonetypes_id'], 'FROM' => 'glpi_phones', 'WHERE' => ['id' => $itemsId, 'is_deleted' => 0], 'LIMIT' => 1]) as $phoneRow) {
+            $phoneTypeId = (int) ($phoneRow['phonetypes_id'] ?? 0);
+            break;
+        }
+        $isHandheldContext = RepairWorkflow::normalize(Reports::dropdownName('glpi_phonetypes', $phoneTypeId)) === 'handheld';
+    }
+    if (!$isHandheldContext) {
+        $_REQUEST['itemtype'] = $itemtype;
+        $_REQUEST['items_id'] = $itemsId;
+        $_REQUEST['embedded'] = 1;
+        $_GET['view'] = 'history';
+        require __DIR__ . '/general_quotes.php';
+        exit;
+    }
+}
 Rights::require(Rights::READ);
 
 function hhHistoryEscape(string $value): string { return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
