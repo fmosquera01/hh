@@ -111,8 +111,8 @@ final class RepairTab extends CommonGLPI
             echo "<input class='hh-tab-radio' type='radio' name='" . self::e($tabPrefix) . "' id='" . self::e($historyTabId) . "'>";
             echo "<label class='hh-tab-label' for='" . self::e($historyTabId) . "'>Historial</label>";
             echo "<div class='hh-tab-panels'>";
-            echo "<div class='hh-tab-panel' data-hh-panel='drafts'><iframe title='Cotizaciones en borrador del activo' src='" . self::e($draftsUrl) . "' scrolling='no' style='height:600px' loading='eager'></iframe></div>";
-            echo "<div class='hh-tab-panel' data-hh-panel='history'><iframe title='Historial de reparaciones del activo' src='" . self::e($historyUrl) . "' scrolling='no' style='height:600px' loading='lazy'></iframe></div>";
+            echo "<div class='hh-tab-panel' data-hh-panel='drafts'><iframe title='Cotizaciones en borrador del activo' src='" . self::e($draftsUrl) . "' scrolling='no' style='height:140px' loading='eager'></iframe></div>";
+            echo "<div class='hh-tab-panel' data-hh-panel='history'><iframe title='Historial de reparaciones del activo' src='" . self::e($historyUrl) . "' scrolling='no' style='height:140px' loading='lazy'></iframe></div>";
             echo "</div></div></div></div>";
             echo "<script>
                 (function(){
@@ -126,7 +126,7 @@ final class RepairTab extends CommonGLPI
                             if(frame.contentWindow===event.source){
                                 const height=Number(event.data.height);
                                 if(Number.isFinite(height)&&height>0){
-                                    frame.style.height=Math.max(520,Math.ceil(height))+'px';
+                                    frame.style.height=Math.max(140,Math.ceil(height))+'px';
                                 }
                             }
                         });
