@@ -379,6 +379,7 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
 @media(max-width:420px){.hh-gq .row>[class*="col-"]{grid-column:span 12}.hh-gq .row>.col-6{grid-column:span 6}.hh-gq .gq-hero .d-flex{flex-direction:column}.hh-gq .gq-hero .btn{width:100%}.hh-gq .hh-gq-grand{margin-left:0;width:100%}}
 </style>
 <div class="hh-gq">
+  <?php if ($detailId > 0): ?><div class="mb-2"><a class="btn btn-sm btn-outline-secondary" href="<?= $e($backUrl) ?>">← Volver al historial</a></div><?php endif; ?>
   <?php if ($view !== 'history' && !$isEligibleForQuote): ?>
     <div class="alert alert-warning mb-2"><strong>No se puede crear la cotización todavía.</strong> El activo debe estar en estado <strong>REPARACIÓN Proveedor</strong> y tener un ticket de reparación asociado con el número de guía y la fecha de envío al proveedor registrados.</div>
   <?php elseif ($existingQuoteForRepair !== null): ?>
