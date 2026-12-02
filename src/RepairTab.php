@@ -245,9 +245,10 @@ final class RepairTab extends CommonGLPI
         echo "<input class='hh-tab-radio' type='radio' name='" . self::e($tabPrefix) . "' id='" . self::e($historyTabId) . "'>";
         echo "<label class='hh-tab-label' for='" . self::e($historyTabId) . "'>Historial</label>";
         echo "<div class='hh-tab-panels'>";
-        echo "<div class='hh-tab-panel' data-hh-panel='quotes'><iframe title='Cotizaciones del activo' src='" . self::e($quotesUrl) . "' style='height:850px' loading='lazy'></iframe></div>";
-        echo "<div class='hh-tab-panel' data-hh-panel='history'><iframe title='Historial de reparaciones de este activo' src='" . self::e($historyUrl) . "' style='height:650px' loading='lazy'></iframe></div>";
+        echo "<div class='hh-tab-panel' data-hh-panel='quotes'><iframe title='Cotizaciones del activo' src='" . self::e($quotesUrl) . "' scrolling='no' style='height:140px' loading='eager'></iframe></div>";
+        echo "<div class='hh-tab-panel' data-hh-panel='history'><iframe title='Historial de reparaciones de este activo' src='" . self::e($historyUrl) . "' scrolling='no' style='height:140px' loading='lazy'></iframe></div>";
         echo "</div></div>";
+        echo "<script>(function(){const card=document.currentScript.parentElement;const frames=card.querySelectorAll('iframe');const resize=function(event){if(event.origin!==window.location.origin||!event.data||event.data.type!=='hh-gq-resize')return;frames.forEach(function(frame){if(frame.contentWindow===event.source){const h=Number(event.data.height);if(Number.isFinite(h)&&h>0)frame.style.height=Math.max(140,Math.ceil(h))+'px';}});};window.addEventListener('message',resize);})();</script>";
         return true;
     }
 
