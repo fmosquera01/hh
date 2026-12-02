@@ -79,6 +79,13 @@ $inventory = array_values(array_filter($baseInventory, static function (array $a
     return ($subtypeFilter === '' || $subtypeFilter === $subtypeKey)
         && ($modelFilter === '' || $modelFilter === $modelKey);
 }));
+// Los indicadores de puntos solo corresponden al filtro explícito Hand Held.
+$isHandheldView = false;
+if ($typeFilter === 'Phone' && $subtypeFilter !== '') {
+    $selectedSubtype = (string) ($subtypeOptions[$subtypeFilter] ?? '');
+    $normalizedSubtype = mb_strtolower((string) preg_replace('/[\\s_-]+/u', '', trim($selectedSubtype)));
+    $isHandheldView = $normalizedSubtype === 'handheld';
+}
 // Status indicators use exactly the same filtered inventory as the table.
 // The year selector applies to historical analysis, not today's current asset state.
 $workflowCounts = RepairWorkflow::getDashboardCounts($inventory);
@@ -171,6 +178,26 @@ usort($mostRepairedAssets, static fn(array $a,array $b): int => (int)$b['repair_
 $mostRepairedAssets = array_slice($mostRepairedAssets, 0, 8);
 $maxAgeBucket = max(1, ...array_values($ageBuckets));
 $maxWarrantyBucket = max(1, ...array_values($warrantyBuckets));
+$assetTypeCounts = [];
+$assetModelCounts = [];
+$contractTypeCounts = [];
+foreach ($inventory as $asset) {
+    $typeLabel = trim((string) ($asset['type_name'] ?? '')) ?: 'Tipo no especificado';
+    $modelLabel = trim((string) ($asset['model_name'] ?? '')) ?: 'Modelo no especificado';
+    $contractLabel = trim((string) ($asset['contract_type'] ?? 'Sin contrato')) ?: 'Sin contrato';
+    $assetTypeCounts[$typeLabel] = ($assetTypeCounts[$typeLabel] ?? 0) + 1;
+    $assetModelCounts[$modelLabel] = ($assetModelCounts[$modelLabel] ?? 0) + 1;
+    $contractTypeCounts[$contractLabel] = ($contractTypeCounts[$contractLabel] ?? 0) + 1;
+}
+arsort($assetTypeCounts);
+arsort($assetModelCounts);
+arsort($contractTypeCounts);
+$assetTypeCounts = array_slice($assetTypeCounts, 0, 8, true);
+$assetModelCounts = array_slice($assetModelCounts, 0, 8, true);
+$contractTypeCounts = array_slice($contractTypeCounts, 0, 8, true);
+$maxAssetTypeCount = max(1, ...array_values($assetTypeCounts ?: [0]));
+$maxAssetModelCount = max(1, ...array_values($assetModelCounts ?: [0]));
+$maxContractTypeCount = max(1, ...array_values($contractTypeCounts ?: [0]));
 
 
 /** Build a dependency-free Office Open XML workbook using PHP's ZipArchive extension. */
@@ -517,7 +544,8 @@ Html::header(__('Dashboard gerencial de activos y reparaciones', 'hh'), $_SERVER
   <div class="col-6 col-xl-3"><div class="kpi"><div class="kpi-label">Reparaciones con retorno registrado</div><div class="kpi-value"><?=number_format($totalCompletedRepairs)?></div><div class="text-muted small">Aprobadas y con fecha de retorno</div></div></div>
   <div class="col-6 col-xl-3"><div class="kpi"><div class="kpi-label">Unidades de repuestos registradas</div><div class="kpi-value"><?=number_format($totalPartsUnits,2)?></div><div class="text-muted small"><?=number_format($totalPartLines)?> líneas de repuestos</div></div></div>
  </div>
- <div class="row g-3 mb-3">
+ <?php if ($isHandheldView): ?>
+<div class="row g-3 mb-3">
   <div class="col-xl-8"><div class="card h-100"><div class="card-header d-flex justify-content-between"><h3 class="card-title mb-0">Consumo mensual de puntos</h3><span class="text-muted"><?=$year?></span></div><div class="card-body">
    <div class="d-flex gap-4 mb-2"><div><div class="text-muted small">Comprados</div><strong class="text-success"><?=number_format($totalPurchased,2)?> pts</strong></div><div><div class="text-muted small">Consumidos</div><strong class="text-danger"><?=number_format($totalConsumed,2)?> pts</strong></div><div><div class="text-muted small">Neto anual</div><strong><?=number_format($totalPurchased-$totalConsumed,2)?> pts</strong></div></div>
    <div class="d-flex gap-3 small mb-2"><span class="text-success">■ Compras</span><span class="text-danger">■ Consumo</span></div>
@@ -532,7 +560,15 @@ Html::header(__('Dashboard gerencial de activos y reparaciones', 'hh'), $_SERVER
    <p class="text-muted small mt-3 mb-0">La ausencia de reparaciones en HH no implica que el activo nunca haya sido reparado fuera del sistema.</p>
   </div></div></div>
  </div>
- <div class="row g-3 mb-3">
+ 
+<?php else: ?>
+  <div class="row g-3 mb-3">
+   <div class="col-xl-4"><section class="analysis-card"><div class="analysis-head">Distribución por tipo de activo</div><div class="analysis-body"><?php foreach($assetTypeCounts as $label=>$value): ?><div class="metric-row"><span><?=hhReportEscape($label)?></span><div class="metric-track"><div class="metric-fill" style="width:<?=($value/$maxAssetTypeCount)*100?>%"></div></div><strong><?=$value?></strong></div><?php endforeach; ?><?php if($assetTypeCounts===[]): ?><p class="text-muted small">Sin activos para estos filtros.</p><?php endif; ?></div></section></div>
+   <div class="col-xl-4"><section class="analysis-card"><div class="analysis-head">Modelos con más activos</div><div class="analysis-body"><?php foreach($assetModelCounts as $label=>$value): ?><div class="metric-row"><span><?=hhReportEscape($label)?></span><div class="metric-track"><div class="metric-fill" style="width:<?=($value/$maxAssetModelCount)*100?>%"></div></div><strong><?=$value?></strong></div><?php endforeach; ?><?php if($assetModelCounts===[]): ?><p class="text-muted small">Sin modelos para estos filtros.</p><?php endif; ?></div></section></div>
+   <div class="col-xl-4"><section class="analysis-card"><div class="analysis-head">Activos por tipo de contrato</div><div class="analysis-body"><?php foreach($contractTypeCounts as $label=>$value): ?><div class="metric-row"><span><?=hhReportEscape($label)?></span><div class="metric-track"><div class="metric-fill" style="width:<?=($value/$maxContractTypeCount)*100?>%"></div></div><strong><?=$value?></strong></div><?php endforeach; ?><?php if($contractTypeCounts===[]): ?><p class="text-muted small">Sin información para estos filtros.</p><?php endif; ?></div></section></div>
+  </div>
+<?php endif; ?>
+<div class="row g-3 mb-3">
   <div class="col-xl-4"><section class="analysis-card"><div class="analysis-head">Antigüedad del inventario</div><div class="analysis-body">
    <?php foreach($ageBuckets as $label=>$value): $width=($value/$maxAgeBucket)*100; ?><div class="metric-row"><span><?=hhReportEscape($label)?></span><div class="metric-track"><div class="metric-fill <?=$label==='7+ años'?'danger':($label==='5–6 años'?'warning':'')?>" style="width:<?=$width?>%"></div></div><strong class="text-end"><?=$value?></strong></div><?php endforeach; ?>
    <p class="text-muted small mt-3 mb-0">Calculado desde la fecha de compra registrada en GLPI.</p>
