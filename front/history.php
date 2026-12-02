@@ -2,13 +2,15 @@
 declare(strict_types=1);
 use GlpiPlugin\Hh\Dashboard;
 use GlpiPlugin\Hh\Rights;
+use GlpiPlugin\Hh\Reports;
+use GlpiPlugin\Hh\RepairWorkflow;
 include('../../../inc/includes.php');
 Session::checkLoginUser();
-global $DB;
+global $DB, $CFG_GLPI;
 $embedded = (($_GET['embedded'] ?? '') === '1');
 $itemtype = (string)($_GET['itemtype'] ?? '');
 $itemsId = (int)($_GET['items_id'] ?? 0);
-$allowed = ['Computer' => 'Computadora', 'Phone' => 'Teléfono'];
+$allowed = array_fill_keys($CFG_GLPI['asset_types'] ?? ['Computer', 'Phone'], true);
 if ($embedded && (!isset($allowed[$itemtype]) || $itemsId < 1)) { $itemtype = ''; $itemsId = 0; }
 if ($embedded && isset($allowed[$itemtype]) && $itemsId > 0) {
     $isHandheldContext = false;
