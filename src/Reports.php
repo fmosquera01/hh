@@ -117,6 +117,7 @@ final class Reports
                         'status_id' => (int) ($row['states_id'] ?? 0),
                         'status_name' => self::dropdownName('glpi_states', (int) ($row['states_id'] ?? 0)),
                         'manufacturer' => self::dropdownName('glpi_manufacturers', (int) ($row['manufacturers_id'] ?? 0)),
+                        'contract_type' => '',
                         'purchase_date' => '',
                         'purchase_value' => null,
                         'warranty_end' => '',
@@ -130,17 +131,90 @@ final class Reports
             }
         }
         self::addFinancialAndRepairData($assets);
+        self::addContractTypeData($assets);
         if ($search !== null && trim($search) !== '') {
             $needle = mb_strtolower(trim($search));
             $assets = array_filter($assets, static function (array $asset) use ($needle): bool {
                 return str_contains(mb_strtolower(implode(' ', [
                     $asset['name'], $asset['serial'], $asset['otherserial'],
                     $asset['manufacturer'], $asset['type_name'],
-                    $asset['subtype_name'], $asset['model_name'],
+                    $asset['subtype_name'], $asset['model_name'], $asset['contract_type'] ?? '',
                 ])), $needle);
             });
         }
         return array_values($assets);
+    }
+
+
+    /**
+     * Resolve contract type names linked to each asset without changing GLPI contracts.
+     * Multiple linked contracts are displayed as a comma-separated list of their types.
+     */
+    private static function addContractTypeData(array &$assets): void
+    {
+        global $DB;
+        if ($assets === [] || !$DB->tableExists('glpi_contracts_items')
+            || !$DB->tableExists('glpi_contracts')) {
+            return;
+        }
+
+        $itemTypes = [];
+        $itemIds = [];
+        foreach ($assets as $asset) {
+            $itemtype = (string) ($asset['itemtype'] ?? '');
+            $itemsId = (int) ($asset['id'] ?? 0);
+            if ($itemtype !== '' && $itemsId > 0) {
+                $itemTypes[$itemtype] = $itemtype;
+                $itemIds[$itemsId] = $itemsId;
+            }
+        }
+        if ($itemTypes === [] || $itemIds === []) {
+            return;
+        }
+
+        $links = [];
+        $contractIds = [];
+        foreach ($DB->request([
+            'SELECT' => ['itemtype', 'items_id', 'contracts_id'],
+            'FROM' => 'glpi_contracts_items',
+            'WHERE' => ['itemtype' => array_values($itemTypes), 'items_id' => array_values($itemIds)],
+        ]) as $link) {
+            $contractId = (int) ($link['contracts_id'] ?? 0);
+            if ($contractId < 1) {
+                continue;
+            }
+            $key = (string) $link['itemtype'] . ':' . (int) $link['items_id'];
+            $links[$key][$contractId] = $contractId;
+            $contractIds[$contractId] = $contractId;
+        }
+        if ($contractIds === []) {
+            return;
+        }
+
+        $contractTypes = [];
+        foreach ($DB->request([
+            'SELECT' => ['id', 'contracttypes_id'],
+            'FROM' => 'glpi_contracts',
+            'WHERE' => ['id' => array_values($contractIds), 'is_deleted' => 0],
+        ]) as $contract) {
+            $typeId = (int) ($contract['contracttypes_id'] ?? 0);
+            $contractTypes[(int) $contract['id']] = $typeId > 0
+                ? self::dropdownName('glpi_contracttypes', $typeId)
+                : 'Sin tipo de contrato';
+        }
+
+        foreach ($assets as &$asset) {
+            $key = (string) $asset['itemtype'] . ':' . (int) $asset['id'];
+            $names = [];
+            foreach (array_keys($links[$key] ?? []) as $contractId) {
+                $name = trim((string) ($contractTypes[$contractId] ?? ''));
+                if ($name !== '') {
+                    $names[$name] = $name;
+                }
+            }
+            $asset['contract_type'] = $names !== [] ? implode(', ', array_values($names)) : 'Sin contrato';
+        }
+        unset($asset);
     }
 
     private static function addFinancialAndRepairData(array &$assets): void
