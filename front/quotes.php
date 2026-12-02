@@ -887,13 +887,39 @@ if (!$embedded) Html::header(__('Cotizaciones', 'hh'), $_SERVER['PHP_SELF'], 'pl
      <td><?=hhQe((string)($generalQuote['quote_date'] ?? ''))?></td><td><?=hhQe((string)$generalQuote['itemtype'])?><div class="small text-muted"><?=hhQe((string)$generalQuote['_asset_label'])?></div></td>
      <td><?=hhQe((string)($generalQuote['supplier_name_snapshot'] ?? '—'))?></td><td><?=hhQe((string)($generalQuote['description'] ?? '—'))?></td>
      <td class="text-end fw-bold"><?=hhQe((string)($generalQuote['currency'] ?? 'USD'))?> <?=number_format((float)($generalQuote['total_amount'] ?? 0),2)?></td>
-     <td><a class="btn btn-sm btn-primary" href="/plugins/hh/front/general_quotes.php?itemtype=<?=rawurlencode((string)$generalQuote['itemtype'])?>&items_id=<?=(int)$generalQuote['items_id']?>&edit=<?=(int)$generalQuote['id']?>">Abrir / editar</a></td></tr>
+     <td><a class="btn btn-sm btn-primary hh-open-general-quote" href="/plugins/hh/front/general_quotes.php?embedded=1&itemtype=<?=rawurlencode((string)$generalQuote['itemtype'])?>&items_id=<?=(int)$generalQuote['items_id']?>&edit=<?=(int)$generalQuote['id']?>">Abrir / editar</a></td></tr>
    <?php endforeach; ?>
    <?php if ($generalDraftQuotes === []): ?><tr><td colspan="7" class="text-center text-muted p-4">No hay borradores de otros activos.</td></tr><?php endif; ?>
    </tbody></table></div>
  </div>
  <?php endif; ?>
 </div>
+<?php if (!$embedded): ?>
+<div id="hh-general-quote-modal" class="hh-gq-modal" aria-hidden="true">
+ <div class="hh-gq-modal-backdrop"></div>
+ <section class="hh-gq-modal-dialog" role="dialog" aria-modal="true" aria-label="Editar cotización de otro activo">
+  <header><strong>Editar cotización</strong><button type="button" id="hh-gq-modal-close" aria-label="Cerrar">×</button></header>
+  <iframe id="hh-gq-modal-frame" title="Editor de cotización" src="about:blank"></iframe>
+ </section>
+</div>
+<style>
+.hh-gq-modal{display:none;position:fixed;inset:0;z-index:10050;align-items:center;justify-content:center;padding:2vh 2vw}
+.hh-gq-modal.is-open{display:flex}.hh-gq-modal-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.58)}
+.hh-gq-modal-dialog{position:relative;display:flex;flex-direction:column;width:min(1180px,96vw);height:min(92vh,900px);background:#fff;border-radius:10px;box-shadow:0 18px 60px rgba(0,0,0,.28);overflow:hidden}
+.hh-gq-modal-dialog>header{height:42px;flex:0 0 42px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#f5f7fa;border-bottom:1px solid #d9e0e8}
+.hh-gq-modal-dialog>header button{border:0;background:transparent;font-size:25px;line-height:1;cursor:pointer;color:#475569}
+.hh-gq-modal-dialog iframe{width:100%;height:calc(100% - 42px);flex:1;border:0;background:#fff}
+body.hh-gq-modal-open{overflow:hidden}
+</style>
+<script>
+(()=>{const modal=document.getElementById('hh-general-quote-modal'),frame=document.getElementById('hh-gq-modal-frame'),close=document.getElementById('hh-gq-modal-close');if(!modal||!frame)return;
+const hide=()=>{modal.classList.remove('is-open');modal.setAttribute('aria-hidden','true');document.body.classList.remove('hh-gq-modal-open');frame.src='about:blank';};
+document.querySelectorAll('a.hh-open-general-quote').forEach(link=>link.addEventListener('click',event=>{event.preventDefault();frame.src=link.href;modal.classList.add('is-open');modal.setAttribute('aria-hidden','false');document.body.classList.add('hh-gq-modal-open');}));
+close?.addEventListener('click',hide);modal.querySelector('.hh-gq-modal-backdrop')?.addEventListener('click',hide);
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&modal.classList.contains('is-open'))hide();});
+})();
+</script>
+<?php endif; ?>
 <script>
 (() => {
  const catalog = <?=json_encode($catalogItems, JSON_HEX_TAG|JSON_HEX_APOS|JSON_HEX_AMP|JSON_HEX_QUOT)?>;
@@ -992,4 +1018,7 @@ if (!$embedded) Html::header(__('Cotizaciones', 'hh'), $_SERVER['PHP_SELF'], 'pl
 })();
 </script>
 <?php if ($refreshParentAfterDecision && $embedded): ?><script>try { if (window.parent && window.parent !== window) { window.parent.location.reload(); } } catch (e) { /* Si no se puede recargar el marco padre, el resultado queda guardado y visible al volver a cargar el tab. */ }</script><?php endif; ?>
+<?php if ($embedded): ?><script>
+(()=>{const send=()=>{const h=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);window.parent.postMessage({type:'hh-gq-resize',height:h+4},window.location.origin);};send();window.addEventListener('load',send);window.addEventListener('resize',send);if('ResizeObserver'in window)new ResizeObserver(send).observe(document.body);if('MutationObserver'in window)new MutationObserver(send).observe(document.body,{childList:true,subtree:true,attributes:true});})();
+</script><?php endif; ?>
 <?php if (!$embedded) Html::footer(); ?>
