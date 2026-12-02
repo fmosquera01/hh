@@ -143,4 +143,7 @@ $base = '/plugins/hh/front/history.php' . ($embedded ? '?embedded=1&itemtype=' .
   </div>
  </div>
 </div>
+<?php if ($embedded): ?><script>
+(()=>{const send=()=>{const h=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);window.parent.postMessage({type:'hh-gq-resize',height:h+4},window.location.origin);};send();window.addEventListener('load',send);window.addEventListener('resize',send);if('ResizeObserver'in window)new ResizeObserver(send).observe(document.body);if('MutationObserver'in window)new MutationObserver(send).observe(document.body,{childList:true,subtree:true,attributes:true});})();
+</script><?php endif; ?>
 <?php if (!$embedded) Html::footer(); ?>
