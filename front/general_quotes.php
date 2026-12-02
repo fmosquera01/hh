@@ -67,7 +67,8 @@ if ($downloadId !== false && $downloadId > 0) {
 
 $view = (string) ($_GET['view'] ?? 'all');
 if (!in_array($view, ['all', 'drafts', 'history'], true)) { $view = 'all'; }
-$backUrl = '/plugins/hh/front/general_quotes.php?embedded=1&itemtype=' . rawurlencode($itemtype) . '&items_id=' . (int) $itemsId . '&view=' . rawurlencode($view);
+$backPage = $view === 'history' ? 'history.php' : 'quotes.php';
+$backUrl = '/plugins/hh/front/' . $backPage . '?embedded=1&itemtype=' . rawurlencode($itemtype) . '&items_id=' . (int) $itemsId . '&view=' . rawurlencode($view);
 $e = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 $money = static fn($value): string => '$' . number_format((float) $value, 2, '.', ',');
 $ivaRate = 15.0;
