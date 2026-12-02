@@ -310,12 +310,6 @@ if ($editId > 0 && Rights::can(Rights::UPDATE) && $isEligibleForQuote) {
 }
 $suppliers = [];
 foreach ($DB->request(['SELECT' => ['id', 'name'], 'FROM' => 'glpi_suppliers', 'WHERE' => ['is_deleted' => 0], 'ORDER' => ['name']]) as $row) { $suppliers[] = $row; }
-$quoteStats = ['total' => count($quotes), 'draft' => 0, 'pending' => 0, 'approved' => 0, 'selected' => 0];
-foreach ($quotes as $quoteRow) {
-    $statusKey = (string) ($quoteRow['status'] ?? '');
-    if (isset($quoteStats[$statusKey])) { $quoteStats[$statusKey]++; }
-}
-
 if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF'], 'assets', 'hh'); }
 ?>
 <style>
@@ -348,20 +342,7 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
 @media(max-width:420px){.hh-gq .row>[class*="col-"]{grid-column:span 12}.hh-gq .row>.col-6{grid-column:span 6}.hh-gq .gq-hero .d-flex{flex-direction:column}.hh-gq .gq-hero .btn{width:100%}.hh-gq .hh-gq-grand{margin-left:0;width:100%}}
 </style>
 <div class="hh-gq">
-  <div class="card gq-hero mb-2"><div class="card-body d-flex justify-content-between align-items-center gap-2"><div><div class="gq-subtitle">SONGA · GESTIÓN DE REPARACIONES</div><h3>Cotizaciones de reparación</h3><div class="text-muted small"><?= $e($assetName) ?> · <?= $e($itemtype) ?> #<?= (int) $itemsId ?></div><div class="gq-subtitle mt-1">Comparación de proveedores, costos e historial de decisiones</div></div>
-    <div class="d-flex flex-wrap gap-2">
-      <a class="btn btn-light" href="/plugins/hh/front/general_quotes_list.php">Volver a cotizaciones generales</a>
-      <?php if (Rights::can(Rights::CREATE) && $view !== 'history' && $isEligibleForQuote): ?><button class="btn btn-light" type="button" onclick="document.getElementById('gq-new').hidden=false;this.hidden=true">+ Nueva cotización</button><?php endif; ?>
-    </div>
-  </div></div>
   <?php if (!$isEligibleForQuote): ?><div class="alert alert-warning mb-2"><strong>Cotización no habilitada.</strong> <?= $e($eligibilityMessage) ?> Registre primero la salida al proveedor en el ticket y cambie el estado del activo a REPARACIÓN Proveedor.</div><?php endif; ?>
-  <div class="gq-kpi-grid">
-    <div class="gq-kpi"><div class="gq-kpi-label">Cotizaciones</div><div class="gq-kpi-value"><?= (int) $quoteStats['total'] ?></div></div>
-    <div class="gq-kpi"><div class="gq-kpi-label">Borradores</div><div class="gq-kpi-value"><?= (int) $quoteStats['draft'] ?></div></div>
-    <div class="gq-kpi pending"><div class="gq-kpi-label">Pendientes</div><div class="gq-kpi-value"><?= (int) $quoteStats['pending'] ?></div></div>
-    <div class="gq-kpi approved"><div class="gq-kpi-label">Aprobadas</div><div class="gq-kpi-value"><?= (int) ($quoteStats['approved'] + $quoteStats['selected']) ?></div></div>
-  </div>
-  <?php if ($repeatWarning !== null): ?><div class="alert alert-warning mb-2"><strong>Alerta de reparación recurrente:</strong> este activo regresó de una reparación hace <?= (int)$repeatWarning['days'] ?> día(s) (<?= $e($repeatWarning['returned_at']) ?>). Está dentro del período configurado de <?= (int)$repeatWarning['window'] ?> días. Revise diagnóstico, garantía y conveniencia antes de aprobar otra reparación.</div><?php endif; ?>
   <section class="card" id="gq-new" <?= $editingQuote ? '' : 'hidden' ?>>
     <div class="card-header"><h3><?= $editingQuote ? 'Editar cotización en borrador' : 'Nueva cotización · Proveedor' ?></h3></div>
     <div class="card-body">
@@ -419,21 +400,29 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
  const money=n=>'$'+(Number.isFinite(n)?n:0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
  function update(){
    let amount=parseFloat(subtotal?.value)||0;
-   if(amount<=0){
-     amount=0;let hasLines=false,allPriced=true;
+   const mode=root.querySelector('#gq-mode')?.value||'global';
+   if(mode==='detailed'){
+     let hasLines=false,allPriced=true,lineAmount=0;
      root.querySelectorAll('[name="line_description[]"]').forEach((desc)=>{
        if(!desc.value.trim())return;
-       hasLines=true;const row=desc.closest('.line-row');const qty=parseFloat(row?.querySelector('[name="line_quantity[]"]')?.value)||0;const priceText=row?.querySelector('[name="line_price[]"]')?.value??'';
-       if(priceText.trim()===''){allPriced=false;return;}
-       const price=parseFloat(priceText);if(Number.isFinite(price))amount+=qty*price;else allPriced=false;
+       hasLines=true;
+       const row=desc.closest('.line-row');
+       const qty=parseFloat(row?.querySelector('[name="line_quantity[]"]')?.value)||0;
+       const priceText=(row?.querySelector('[name="line_price[]"]')?.value??'').trim();
+       const price=priceText===''?NaN:parseFloat(priceText);
+       if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(price)||price<0){allPriced=false;return;}
+       lineAmount+=qty*price;
      });
-     if(hasLines&&!allPriced)amount=0;
+     if(hasLines&&allPriced){
+       amount=Math.round((lineAmount+Number.EPSILON)*100)/100;
+       if(subtotal)subtotal.value=amount.toFixed(2);
+     }
    }
    const total=Math.max(0,amount-(parseFloat(discount?.value)||0)+(parseFloat(transport?.value)||0));
    if(baseOut)baseOut.textContent=money(total);if(totalOut)totalOut.textContent=money(total);
    if(ratioOut){if(purchaseValue!==null&&Number(purchaseValue)>0){const pct=total/Number(purchaseValue)*100;ratioOut.textContent='Costo cotizado: '+pct.toFixed(1)+' % del valor de compra ('+money(Number(purchaseValue))+')';if(costWarning)costWarning.style.display=pct>=costLimit?'block':'none';}else{ratioOut.textContent='Porcentaje del valor de compra no disponible: registre el valor en la ficha financiera del activo.';if(costWarning)costWarning.style.display='none';}}
  }
- root.addEventListener('input',update);update();
+ root.addEventListener('input',update);root.querySelector('#gq-mode')?.addEventListener('change',update);update();
  // El iframe informa su altura al contenedor para evitar un segundo scroll vertical.
  const notifyParent=()=>{const height=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);window.parent.postMessage({type:'hh-gq-resize',height:height+8},window.location.origin);};
  if(window.parent!==window){notifyParent();if('ResizeObserver' in window){new ResizeObserver(notifyParent).observe(document.body);}window.addEventListener('load',notifyParent);window.addEventListener('resize',notifyParent);new MutationObserver(notifyParent).observe(root,{childList:true,subtree:true,attributes:true});}
