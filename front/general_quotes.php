@@ -349,7 +349,10 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
 </style>
 <div class="hh-gq">
   <div class="card gq-hero mb-2"><div class="card-body d-flex justify-content-between align-items-center gap-2"><div><div class="gq-subtitle">SONGA · GESTIÓN DE REPARACIONES</div><h3>Cotizaciones de reparación</h3><div class="text-muted small"><?= $e($assetName) ?> · <?= $e($itemtype) ?> #<?= (int) $itemsId ?></div><div class="gq-subtitle mt-1">Comparación de proveedores, costos e historial de decisiones</div></div>
-    <?php if (Rights::can(Rights::CREATE) && $view !== 'history' && $isEligibleForQuote): ?><button class="btn btn-light" type="button" onclick="document.getElementById('gq-new').hidden=false;this.hidden=true">+ Nueva cotización</button><?php endif; ?>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-light" href="/plugins/hh/front/general_quotes_list.php">Volver a cotizaciones generales</a>
+      <?php if (Rights::can(Rights::CREATE) && $view !== 'history' && $isEligibleForQuote): ?><button class="btn btn-light" type="button" onclick="document.getElementById('gq-new').hidden=false;this.hidden=true">+ Nueva cotización</button><?php endif; ?>
+    </div>
   </div></div>
   <?php if (!$isEligibleForQuote): ?><div class="alert alert-warning mb-2"><strong>Cotización no habilitada.</strong> <?= $e($eligibilityMessage) ?> Registre primero la salida al proveedor en el ticket y cambie el estado del activo a REPARACIÓN Proveedor.</div><?php endif; ?>
   <div class="gq-kpi-grid">
@@ -388,7 +391,7 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
   </section>
   <?php if (!$quotes): ?><div class="alert alert-light border small"><?php if ($view === 'drafts'): ?>No hay cotizaciones en borrador para este activo.<?php elseif ($view === 'history'): ?>Todavía no hay cotizaciones en el historial de este activo.<?php else: ?>Todavía no hay cotizaciones para este activo.<?php endif; ?></div><?php endif; ?>
   <?php foreach ($quotes as $q): ?>
-    <article class="card quote-card status-<?= $e($q['status']) ?>"><div class="card-body">
+    <article class="card quote-card status-<?= $e($q['status']) ?>" id="quote-<?= (int) $q['id'] ?>"><div class="card-body">
       <div class="d-flex flex-wrap justify-content-between gap-2"><div><strong><?= $e($q['supplier_name_snapshot']) ?></strong> <span class="status status-<?= $e($q['status']) ?>"><?= $e(strtoupper((string) $q['status'])) ?></span><div class="text-muted small"><?= $e($q['quote_number'] ?: 'Sin número') ?> · <?= $e($q['quote_date']) ?> · <?= $e($q['description']) ?></div></div><div class="text-end"><strong><?= $e($q['currency']) ?> <?= number_format((float) $q['total_amount'], 2) ?></strong><div class="text-muted small"><?= $q['quote_mode'] === 'global' ? 'Importe global' : 'Detalle libre' ?> · Sin IVA</div></div></div>
       <?php if (!empty($q['attachment_path'])): ?><div class="small mt-2"><a href="<?= $e($backUrl . '&download=' . (int) $q['id']) ?>" target="_blank" rel="noopener">Ver documento del proveedor: <?= $e($q['attachment_name']) ?></a></div><?php endif; ?>
       <?php
