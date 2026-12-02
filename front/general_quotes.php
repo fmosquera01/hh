@@ -59,8 +59,8 @@ if ($currentRepairStartedAt !== '') {
         }
     }
 }
-$canCreateQuote = $isEligibleForQuote && $existingQuoteForRepair === null && Rights::can(Rights::CREATE);
-$newQuoteRequested = (int) ($_GET['new'] ?? 0) === 1;
+$canCreateQuote = $view !== 'history' && $isEligibleForQuote && $existingQuoteForRepair === null && Rights::can(Rights::CREATE);
+$newQuoteRequested = $view !== 'history' && (int) ($_GET['new'] ?? 0) === 1;
 $eligibilityMessage = !$isEligibleForQuote
     ? 'No se puede crear ni editar una cotización: el activo debe estar en estado REPARACIÓN Proveedor y tener un ticket asociado con guía de salida y fecha de salida registradas.'
     : '';
@@ -129,6 +129,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($action === 'save') {
+        // El historial es estrictamente de consulta: nunca admite altas ni edición.
+        if ($view === 'history') {
+            Session::addMessageAfterRedirect('El historial es de solo consulta. Para crear una cotización, regrese a la pestaña Cotizaciones en borrador.', false, ERROR);
+            Html::redirect($backUrl);
+        }
         // Revalidate on the server for both new quotes and draft edits.
         if (!$isEligibleForQuote) {
             Session::addMessageAfterRedirect($eligibilityMessage, false, ERROR);
@@ -379,7 +384,7 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
     <div class="alert alert-warning mb-2"><strong>No se puede crear la cotización todavía.</strong> El activo debe estar en estado <strong>REPARACIÓN Proveedor</strong> y tener un ticket de reparación asociado con el número de guía y la fecha de envío al proveedor registrados.</div>
   <?php elseif ($existingQuoteForRepair !== null): ?>
     <div class="alert alert-info mb-2"><strong>Ya existe una cotización para esta reparación.</strong> No se puede registrar otra cotización para el mismo activo mientras continúe este ciclo de reparación con proveedor. Consulte o gestione la cotización existente abajo.</div>
-  <?php elseif ($canCreateQuote): ?>
+  <?php elseif ($canCreateQuote && $view !== 'history'): ?>
     <div class="d-flex justify-content-between align-items-center mb-2"><div class="small text-muted">El activo cumple las condiciones para registrar una cotización del proveedor.</div><button class="btn btn-primary" type="button" onclick="const f=document.getElementById('gq-new');f.hidden=false;f.scrollIntoView({behavior:'smooth',block:'start'});">Agregar cotización</button></div>
   <?php endif; ?>
   <section class="card" id="gq-new" <?= ($editingQuote || ($newQuoteRequested && $canCreateQuote)) ? '' : 'hidden' ?>>
