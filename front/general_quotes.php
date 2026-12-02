@@ -30,6 +30,8 @@ if ($itemtype === 'Phone') {
         Html::displayErrorAndDie('Los Handheld utilizan el flujo especializado de puntos y no admiten cotizaciones generales.');
     }
 }
+$view = (string) ($_GET['view'] ?? 'all');
+if (!in_array($view, ['all', 'drafts', 'history'], true)) { $view = 'all'; }
 $assetName = (string) ($asset->fields['name'] ?? ($itemtype . ' #' . $itemsId));
 $repairTracking = RepairWorkflow::getSupplierTrackingForAsset($itemtype, (int) $itemsId, false);
 $isEligibleForQuote = RepairWorkflow::isInSupplierRepairState($itemtype, (int) $itemsId)
@@ -91,9 +93,6 @@ if ($downloadId !== false && $downloadId > 0) {
     readfile($filePath);
     exit;
 }
-
-$view = (string) ($_GET['view'] ?? 'all');
-if (!in_array($view, ['all', 'drafts', 'history'], true)) { $view = 'all'; }
 $backPage = $view === 'history' ? 'history.php' : 'quotes.php';
 $backUrl = '/plugins/hh/front/' . $backPage . '?embedded=1&itemtype=' . rawurlencode($itemtype) . '&items_id=' . (int) $itemsId . '&view=' . rawurlencode($view);
 $e = static fn($value): string => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -380,13 +379,14 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
 @media(max-width:420px){.hh-gq .row>[class*="col-"]{grid-column:span 12}.hh-gq .row>.col-6{grid-column:span 6}.hh-gq .gq-hero .d-flex{flex-direction:column}.hh-gq .gq-hero .btn{width:100%}.hh-gq .hh-gq-grand{margin-left:0;width:100%}}
 </style>
 <div class="hh-gq">
-  <?php if (!$isEligibleForQuote): ?>
+  <?php if ($view !== 'history' && !$isEligibleForQuote): ?>
     <div class="alert alert-warning mb-2"><strong>No se puede crear la cotización todavía.</strong> El activo debe estar en estado <strong>REPARACIÓN Proveedor</strong> y tener un ticket de reparación asociado con el número de guía y la fecha de envío al proveedor registrados.</div>
   <?php elseif ($existingQuoteForRepair !== null): ?>
     <div class="alert alert-info mb-2"><strong>Ya existe una cotización para esta reparación.</strong> No se puede registrar otra cotización para el mismo activo mientras continúe este ciclo de reparación con proveedor. Consulte o gestione la cotización existente abajo.</div>
   <?php elseif ($canCreateQuote && $view !== 'history'): ?>
     <div class="d-flex justify-content-between align-items-center mb-2"><div class="small text-muted">El activo cumple las condiciones para registrar una cotización del proveedor.</div><button class="btn btn-primary" type="button" onclick="const f=document.getElementById('gq-new');f.hidden=false;f.scrollIntoView({behavior:'smooth',block:'start'});">Agregar cotización</button></div>
   <?php endif; ?>
+  <?php if ($view !== 'history'): ?>
   <section class="card" id="gq-new" <?= ($editingQuote || ($newQuoteRequested && $canCreateQuote)) ? '' : 'hidden' ?>>
     <div class="card-header"><h3><?= $editingQuote ? 'Editar cotización en borrador' : 'Nueva cotización · Proveedor' ?></h3></div>
     <div class="card-body">
@@ -414,6 +414,7 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
       </form>
     </div>
   </section>
+  <?php endif; ?>
   <?php if (!$quotes): ?><div class="alert alert-light border small"><?php if ($view === 'drafts'): ?>No hay cotizaciones en borrador para este activo.<?php elseif ($view === 'history'): ?>Todavía no hay cotizaciones en el historial de este activo.<?php else: ?>Todavía no hay cotizaciones para este activo.<?php endif; ?></div><?php endif; ?>
   <?php foreach ($quotes as $q): ?>
     <article class="card quote-card status-<?= $e($q['status']) ?>" id="quote-<?= (int) $q['id'] ?>"><div class="card-body">
