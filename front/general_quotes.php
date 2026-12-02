@@ -291,14 +291,6 @@ foreach ($DB->request([
     $rowStatus = (string) ($row['status'] ?? '');
     if ($view === 'drafts' && !in_array($rowStatus, ['draft', 'pending'], true)) { continue; }
     if ($view === 'history' && !in_array($rowStatus, ['approved', 'rejected'], true)) { continue; }
-    $searchText = mb_strtolower(trim((string) ($_GET['q'] ?? '')));
-    if ($searchText !== '' && !str_contains(mb_strtolower(
-        (string) ($row['supplier_name_snapshot'] ?? '') . ' ' .
-        (string) ($row['quote_number'] ?? '') . ' ' .
-        (string) ($row['description'] ?? '')
-    ), $searchText)) { continue; }
-    $filterStatus = trim((string) ($_GET['status'] ?? ''));
-    if ($filterStatus !== '' && $rowStatus !== $filterStatus) { continue; }
     $quotes[] = $row;
 }
 $editingQuote = null;
@@ -353,12 +345,6 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
 </style>
 <div class="hh-gq">
   <?php if (!$isEligibleForQuote): ?><div class="alert alert-warning mb-2"><strong>Cotización no habilitada.</strong> <?= $e($eligibilityMessage) ?> Registre primero la salida al proveedor en el ticket y cambie el estado del activo a REPARACIÓN Proveedor.</div><?php endif; ?>
-  <form method="get" class="row g-2 align-items-end mb-2">
-    <input type="hidden" name="embedded" value="<?= $embedded ? '1' : '0' ?>"><input type="hidden" name="itemtype" value="<?= $e($itemtype) ?>"><input type="hidden" name="items_id" value="<?= (int) $itemsId ?>">
-    <div class="col-12 col-md-6"><label class="form-label">Buscar cotización o proveedor</label><input class="form-control" name="q" value="<?= $e($_GET['q'] ?? '') ?>" placeholder="Número, proveedor o descripción"></div>
-    <div class="col-6 col-md-3"><label class="form-label">Estado</label><select class="form-select" name="status"><option value="">Todos</option><?php $availableQuoteStatuses = $view === 'history' ? ['approved'=>'Aprobada','rejected'=>'Rechazada'] : ($view === 'drafts' ? ['draft'=>'Borrador','pending'=>'Pendiente'] : ['draft'=>'Borrador','pending'=>'Pendiente','approved'=>'Aprobada','rejected'=>'Rechazada']); foreach ($availableQuoteStatuses as $key=>$label): ?><option value="<?= $e($key) ?>" <?= (($_GET['status'] ?? '') === $key) ? 'selected' : '' ?>><?= $e($label) ?></option><?php endforeach; ?></select></div>
-    <div class="col-6 col-md-3"><button class="btn btn-primary" type="submit">Filtrar</button> <a class="btn btn-outline-secondary" href="<?= $e($backUrl) ?>">Limpiar</a></div>
-  </form>
   <section class="card" id="gq-new" <?= $editingQuote ? '' : 'hidden' ?>>
     <div class="card-header"><h3><?= $editingQuote ? 'Editar cotización en borrador' : 'Nueva cotización · Proveedor' ?></h3></div>
     <div class="card-body">
