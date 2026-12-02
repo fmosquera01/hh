@@ -99,9 +99,9 @@ final class RepairTab extends CommonGLPI
             echo "</div></div></div>";
             // El seguimiento operativo permanece en el historial nativo de GLPI;
             // esta vista general se concentra en las cotizaciones del activo.
-            $baseUrl = '/plugins/hh/front/general_quotes.php?embedded=1&itemtype=' . rawurlencode($itemType) . '&items_id=' . $itemId;
+            $baseUrl = '/plugins/hh/front/quotes.php?embedded=1&itemtype=' . rawurlencode($itemType) . '&items_id=' . $itemId;
             $draftsUrl = $baseUrl . '&view=drafts';
-            $historyUrl = $baseUrl . '&view=history';
+            $historyUrl = '/plugins/hh/front/history.php?embedded=1&itemtype=' . rawurlencode($itemType) . '&items_id=' . $itemId;
             $tabPrefix = 'hh-repair-' . strtolower($itemType) . '-' . $itemId;
             $draftsTabId = $tabPrefix . '-drafts';
             $historyTabId = $tabPrefix . '-history';
