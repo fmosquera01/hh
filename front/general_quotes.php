@@ -426,7 +426,7 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
   <?php if ($view === 'history' && $detailId === 0): ?>
   <div class="table-responsive"><table class="table table-sm table-striped table-hover"><thead><tr><th>Cotización</th><th>Fecha</th><th>Proveedor</th><th>Descripción</th><th>Estado</th><th>Total</th><th></th></tr></thead><tbody>
   <?php if (!$quotes): ?><tr><td colspan="7" class="text-center text-muted py-3">Todavía no hay cotizaciones en el historial de este activo.</td></tr><?php endif; ?>
-  <?php foreach ($quotes as $q): ?><tr><td><strong><?= $e($q['quote_number'] ?: ('COT-' . (int)$q['id'])) ?></strong></td><td><?= $e($q['quote_date']) ?></td><td><?= $e($q['supplier_name_snapshot']) ?></td><td><?= $e($q['description']) ?></td><td><span class="status status-<?= $e($q['status']) ?>"><?= $e(strtoupper((string)$q['status'])) ?></span></td><td><?= $e($q['currency']) ?> <?= number_format((float)$q['total_amount'],2) ?></td><td><?php if ($embedded): ?><button class="btn btn-sm btn-outline-primary gq-open-detail" type="button" data-quote-id="<?= (int)$q['id'] ?>">Ver detalle</button><?php else: ?><a class="btn btn-sm btn-outline-primary" href="<?= $e($backUrl . '&detail=' . (int)$q['id']) ?>">Ver detalle</a><?php endif; ?></td></tr><?php endforeach; ?>
+  <?php foreach ($quotes as $q): ?><tr><td><strong><?= $e($q['quote_number'] ?: ('COT-' . (int)$q['id'])) ?></strong></td><td><?= $e($q['quote_date']) ?></td><td><?= $e($q['supplier_name_snapshot']) ?></td><td><?= $e($q['description']) ?></td><td><span class="status status-<?= $e($q['status']) ?>"><?= $e(['draft'=>'Borrador','pending'=>'Pendiente','approved'=>'Aprobada','rejected'=>'Rechazada','selected'=>'Proveedor seleccionado','cancelled'=>'Cancelada'][(string)$q['status']] ?? ucfirst((string)$q['status'])) ?></span></td><td><?= $e($q['currency']) ?> <?= number_format((float)$q['total_amount'],2) ?></td><td><?php if ($embedded): ?><button class="btn btn-sm btn-outline-primary gq-open-detail" type="button" data-quote-id="<?= (int)$q['id'] ?>">Ver detalle</button><?php else: ?><a class="btn btn-sm btn-outline-primary" href="<?= $e($backUrl . '&detail=' . (int)$q['id']) ?>">Ver detalle</a><?php endif; ?></td></tr><?php endforeach; ?>
   </tbody></table></div>
   <?php else: ?>
   <?php foreach ($quotes as $q): ?>
@@ -451,8 +451,26 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
 </div>
 <?php if ($embedded && $view === 'history' && $detailId === 0): ?>
 <div class="gq-detail-modal" id="gq-detail-modal" hidden><div class="gq-detail-backdrop" data-gq-close></div><section class="gq-detail-dialog" role="dialog" aria-modal="true" aria-label="Detalle de cotización"><header><strong>Detalle de cotización</strong><button type="button" class="gq-detail-close" data-gq-close aria-label="Cerrar">×</button></header><iframe title="Detalle de cotización" id="gq-detail-frame" src="about:blank"></iframe></section></div>
-<style>.hh-gq .gq-detail-modal{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px}.hh-gq .gq-detail-modal[hidden]{display:none}.hh-gq .gq-detail-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.58)}.hh-gq .gq-detail-dialog{position:relative;display:flex;flex-direction:column;width:min(760px,96vw);height:min(620px,88vh);background:#fff;border-radius:10px;box-shadow:0 16px 48px #0004;overflow:hidden}.hh-gq .gq-detail-dialog header{display:flex;align-items:center;justify-content:space-between;padding:9px 13px;border-bottom:1px solid #dce3eb;font-size:13px;color:#17365d}.hh-gq .gq-detail-close{border:0;background:transparent;font-size:24px;line-height:1;color:#475569;cursor:pointer}.hh-gq .gq-detail-dialog iframe{width:100%;height:100%;border:0;background:#fff}</style>
-<script>(()=>{const root=document.querySelector('.hh-gq'),modal=root?.querySelector('#gq-detail-modal'),frame=root?.querySelector('#gq-detail-frame');if(!root||!modal||!frame)return;const close=()=>{modal.hidden=true;frame.src='about:blank';};root.addEventListener('click',e=>{const btn=e.target.closest('.gq-open-detail');if(btn){const id=Number(btn.dataset.quoteId||0);if(!id)return;frame.src='/plugins/hh/front/general_quotes.php?embedded=1&itemtype=<?=rawurlencode($itemtype)?>&items_id=<?=(int)$itemsId?>&view=history&detail='+id+'&modal=1';modal.hidden=false;}if(e.target.closest('[data-gq-close]'))close();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)close();});})();</script>
+<style>.gq-detail-modal{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px}.gq-detail-modal[hidden]{display:none}.gq-detail-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.58)}.gq-detail-dialog{position:relative;display:flex;flex-direction:column;width:min(760px,96vw);height:min(620px,88vh);background:#fff;border-radius:10px;box-shadow:0 16px 48px #0004;overflow:hidden}.gq-detail-dialog header{display:flex;align-items:center;justify-content:space-between;padding:9px 13px;border-bottom:1px solid #dce3eb;font-size:13px;color:#17365d}.gq-detail-close{border:0;background:transparent;font-size:24px;line-height:1;color:#475569;cursor:pointer}.gq-detail-dialog iframe{width:100%;height:100%;border:0;background:#fff}</style>
+<script>
+(()=> {
+ const modal=document.getElementById('gq-detail-modal');
+ const frame=document.getElementById('gq-detail-frame');
+ if(!modal||!frame)return;
+ const close=()=>{modal.hidden=true;frame.src='about:blank';};
+ document.addEventListener('click',e=>{
+  const btn=e.target.closest('.gq-open-detail');
+  if(btn){
+   const id=Number(btn.dataset.quoteId||0);
+   if(!id)return;
+   frame.src='/plugins/hh/front/general_quotes.php?embedded=1&itemtype=<?=rawurlencode($itemtype)?>&items_id=<?=(int)$itemsId?>&view=history&detail='+id+'&modal=1';
+   modal.hidden=false;
+  }
+  if(e.target.closest('[data-gq-close]'))close();
+ });
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!modal.hidden)close();});
+})();
+</script>
 <?php endif; ?>
 <script>
 (function(){
