@@ -328,11 +328,20 @@ foreach ($DB->request([
     $rowStatus = strtolower(trim((string) ($row['status'] ?? '')));
     if ($view === 'drafts' && !in_array($rowStatus, ['draft', 'pending'], true)) { continue; }
     if ($view === 'history' && !in_array($rowStatus, ['approved', 'rejected'], true)) { continue; }
+    // Mantener el estado normalizado en toda la vista: listado, detalle y etiquetas.
+    $row['status'] = $rowStatus;
     $quotes[] = $row;
 }
 if ($detailId > 0) {
- $quotes=array_values(array_filter($quotes,static fn(array $row):bool=>(int)$row['id']===$detailId&&in_array((string)$row['status'],['approved','rejected'],true)));
- if($quotes===[]) Html::displayErrorAndDie('La cotización del historial no existe o no pertenece a este activo.');
+    $quotes = array_values(array_filter(
+        $quotes,
+        static fn(array $row): bool =>
+            (int) $row['id'] === $detailId
+            && in_array(strtolower(trim((string) ($row['status'] ?? ''))), ['approved', 'rejected'], true)
+    ));
+    if ($quotes === []) {
+        Html::displayErrorAndDie('La cotización del historial no existe o no pertenece a este activo.');
+    }
 }
 $editingQuote = null;
 $editingLines = [];
@@ -451,7 +460,7 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
 </div>
 <?php if ($embedded && $view === 'history' && $detailId === 0): ?>
 <div class="gq-detail-modal" id="gq-detail-modal" hidden><div class="gq-detail-backdrop" data-gq-close></div><section class="gq-detail-dialog" role="dialog" aria-modal="true" aria-label="Detalle de cotización"><header><strong>Detalle de cotización</strong><button type="button" class="gq-detail-close" data-gq-close aria-label="Cerrar">×</button></header><iframe title="Detalle de cotización" id="gq-detail-frame" src="about:blank"></iframe></section></div>
-<style>.gq-detail-modal{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px}.gq-detail-modal[hidden]{display:none}.gq-detail-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.58)}.gq-detail-dialog{position:relative;display:flex;flex-direction:column;width:min(760px,96vw);height:min(620px,88vh);background:#fff;border-radius:10px;box-shadow:0 16px 48px #0004;overflow:hidden}.gq-detail-dialog header{display:flex;align-items:center;justify-content:space-between;padding:9px 13px;border-bottom:1px solid #dce3eb;font-size:13px;color:#17365d}.gq-detail-close{border:0;background:transparent;font-size:24px;line-height:1;color:#475569;cursor:pointer}.gq-detail-dialog iframe{width:100%;height:100%;border:0;background:#fff}</style>
+<style>.gq-detail-modal{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:14px}.gq-detail-modal[hidden]{display:none}.gq-detail-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.58)}.gq-detail-dialog{position:relative;display:flex;flex-direction:column;width:min(1100px,96vw);height:min(900px,90vh);max-height:90vh;background:#fff;border-radius:10px;box-shadow:0 16px 48px #0004;overflow:hidden}.gq-detail-dialog header{display:flex;align-items:center;justify-content:space-between;padding:9px 13px;border-bottom:1px solid #dce3eb;font-size:13px;color:#17365d}.gq-detail-close{border:0;background:transparent;font-size:24px;line-height:1;color:#475569;cursor:pointer}.gq-detail-dialog iframe{width:100%;height:100%;border:0;background:#fff}</style>
 <script>
 (()=> {
  const modal=document.getElementById('gq-detail-modal');
