@@ -366,6 +366,9 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
 ?>
 <style>
 .hh-gq{--gq-navy:#17365d;--gq-blue:#245b83;font:12px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#263445;padding:.35rem}
+<?php if ((int)($_GET['modal'] ?? 0) === 1 && $detailId > 0): ?>
+.hh-gq{font-size:14px;line-height:1.45;padding:12px}.hh-gq .card-body{padding:1rem}.hh-gq .table{font-size:.82rem}.hh-gq .small{font-size:.78rem}
+<?php endif; ?>
 .hh-gq *{box-sizing:border-box}.hh-gq .gq-hero{background:linear-gradient(120deg,#17365d,#245b83);color:#fff;border:0;border-radius:10px;box-shadow:0 3px 12px #17365d22}
 .hh-gq .gq-hero .text-muted{color:#dce8f2!important}.hh-gq .gq-hero h3{font-size:1.05rem;font-weight:750;margin:0 0 .2rem}
 .hh-gq .gq-subtitle{font-size:.72rem;opacity:.9}.hh-gq .card{border:1px solid #dce3eb;border-radius:9px;box-shadow:0 2px 8px #172b4d0d;margin-bottom:.6rem;overflow:hidden}
@@ -460,7 +463,7 @@ if (!$embedded) { Html::header('Cotizaciones de reparación', $_SERVER['PHP_SELF
 </div>
 <?php if ($embedded && $view === 'history' && $detailId === 0): ?>
 <div class="gq-detail-modal" id="gq-detail-modal" hidden><div class="gq-detail-backdrop" data-gq-close></div><section class="gq-detail-dialog" role="dialog" aria-modal="true" aria-label="Detalle de cotización"><header><strong>Detalle de cotización</strong><button type="button" class="gq-detail-close" data-gq-close aria-label="Cerrar">×</button></header><iframe title="Detalle de cotización" id="gq-detail-frame" src="about:blank"></iframe></section></div>
-<style>.gq-detail-modal{position:fixed;inset:0;z-index:99999;display:flex;align-items:stretch;justify-content:center;padding:8px}.gq-detail-modal[hidden]{display:none}.gq-detail-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.58)}.gq-detail-dialog{position:relative;display:flex;flex-direction:column;width:min(1500px,98vw);height:96vh;max-height:96vh;min-height:0;margin:auto;background:#fff;border-radius:10px;box-shadow:0 16px 48px #0004;overflow:hidden}.gq-detail-dialog header{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;padding:9px 13px;border-bottom:1px solid #dce3eb;font-size:13px;color:#17365d}.gq-detail-close{border:0;background:transparent;font-size:24px;line-height:1;color:#475569;cursor:pointer}.gq-detail-dialog iframe{display:block;flex:1 1 auto;width:100%;height:auto;min-height:0;border:0;background:#fff}@media(max-width:700px){.gq-detail-modal{padding:0}.gq-detail-dialog{width:100vw;height:100dvh;max-height:100dvh;border-radius:0}}</style>
+<style>.gq-detail-modal{position:fixed;inset:0;z-index:99999;display:flex;align-items:stretch;justify-content:center;padding:2px}.gq-detail-modal[hidden]{display:none}.gq-detail-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.58)}.gq-detail-dialog{position:relative;display:flex;flex-direction:column;width:99vw;height:98vh;height:98dvh;max-height:98dvh;min-height:0;margin:auto;background:#fff;border-radius:10px;box-shadow:0 16px 48px #0004;overflow:hidden}.gq-detail-dialog header{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;padding:9px 13px;border-bottom:1px solid #dce3eb;font-size:13px;color:#17365d}.gq-detail-close{border:0;background:transparent;font-size:24px;line-height:1;color:#475569;cursor:pointer}.gq-detail-dialog iframe{display:block;flex:1 1 auto;width:100%;height:auto;min-height:0;border:0;background:#fff}@media(max-width:700px){.gq-detail-modal{padding:0}.gq-detail-dialog{width:100vw;height:100dvh;max-height:100dvh;border-radius:0}}</style>
 <script>
 (()=> {
  const modal=document.getElementById('gq-detail-modal');
