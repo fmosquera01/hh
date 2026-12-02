@@ -144,6 +144,6 @@ $base = '/plugins/hh/front/history.php' . ($embedded ? '?embedded=1&itemtype=' .
  </div>
 </div>
 <?php if ($embedded): ?><script>
-(()=>{const send=()=>{const h=Math.max(document.documentElement.scrollHeight,document.body.scrollHeight);window.parent.postMessage({type:'hh-gq-resize',height:h+4},window.location.origin);};send();window.addEventListener('load',send);window.addEventListener('resize',send);if('ResizeObserver'in window)new ResizeObserver(send).observe(document.body);if('MutationObserver'in window)new MutationObserver(send).observe(document.body,{childList:true,subtree:true,attributes:true});})();
+(()=>{const root=document.querySelector('.hh-history');if(!root||window.parent===window)return;let last=0,queued=false;const send=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;const h=Math.ceil(root.getBoundingClientRect().bottom+window.scrollY+8);if(h>0&&Math.abs(h-last)>2){last=h;window.parent.postMessage({type:'hh-gq-resize',height:h},window.location.origin);}});};send();window.addEventListener('load',send);window.addEventListener('resize',send);if('ResizeObserver'in window)new ResizeObserver(send).observe(root);if('MutationObserver'in window)new MutationObserver(send).observe(root,{childList:true,subtree:true,attributes:true,characterData:true});})();
 </script><?php endif; ?>
 <?php if (!$embedded) Html::footer(); ?>
