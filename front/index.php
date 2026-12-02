@@ -63,20 +63,6 @@ $reportsAllowed = Rights::can(Rights::REPORTS);
         </div>
         <div class="col-sm-6 col-xl-4">
           <div class="card card-body h-100">
-            <h3><i class="ti ti-file-invoice me-2"></i>Cotizaciones generales</h3>
-            <p class="text-muted">Listado global de cotizaciones de computadoras, teléfonos no Hand Held y demás activos, con filtros y paginación.</p>
-            <a class="btn btn-primary mt-auto" href="/plugins/hh/front/general_quotes_list.php">Consultar cotizaciones generales</a>
-          </div>
-        </div>
-        <div class="col-sm-6 col-xl-4">
-          <div class="card card-body h-100">
-            <h3><i class="ti ti-history me-2"></i>Historial de cotizaciones generales</h3>
-            <p class="text-muted">Consulta de cotizaciones aprobadas, seleccionadas, rechazadas o canceladas.</p>
-            <a class="btn btn-primary mt-auto" href="/plugins/hh/front/general_quotes_list.php?view=history">Consultar historial general</a>
-          </div>
-        </div>
-        <div class="col-sm-6 col-xl-4">
-          <div class="card card-body h-100">
             <h3><i class="ti ti-coins me-2"></i>Puntos</h3>
             <p class="text-muted">Registre compras de puntos, consumos históricos y consulte el saldo disponible y todos sus movimientos.</p>
             <a class="btn btn-primary mt-auto" href="/plugins/hh/front/points.php">Administrar puntos</a>
