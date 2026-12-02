@@ -102,14 +102,17 @@ if ($search !== '' && !$embedded) {
 // Cotizaciones aprobadas/rechazadas de activos que usan el flujo general.
 $generalHistoryQuotes = [];
 if (!$embedded) {
- foreach ($DB->request(['SELECT'=>'*','FROM'=>'glpi_plugin_hh_general_quotes','WHERE'=>['status'=>['approved','rejected']],'ORDER'=>['date_mod DESC','id DESC']]) as $generalQuote) {
+ foreach ($DB->request(['SELECT'=>'*','FROM'=>'glpi_plugin_hh_general_quotes','ORDER'=>['date_mod DESC','id DESC']]) as $generalQuote) {
+  $quoteStatus=strtolower(trim((string)($generalQuote['status']??'')));
+  if(!in_array($quoteStatus,['approved','rejected'],true)) continue;
+  $generalQuote['status']=$quoteStatus;
   $type=(string)($generalQuote['itemtype']??''); $assetId=(int)($generalQuote['items_id']??0);
   if($assetId<1||!class_exists($type)) continue; $assetObject=new $type();
   if(!$assetObject->getFromDB($assetId)||!$assetObject->can($assetId,READ)) continue;
   if($type==='Phone'){ $phoneTypeId=(int)($assetObject->fields['phonetypes_id']??0); if(RepairWorkflow::normalize(Reports::dropdownName('glpi_phonetypes',$phoneTypeId))==='handheld') continue; }
   $assetName=trim((string)($assetObject->fields['name']??'')); $generalQuote['_asset_label']=($assetName!==''?$assetName:$type).' (#'.$assetId.')';
   if($search!==''){ $needle=mb_strtolower($search); $haystack=mb_strtolower(implode(' ',[(string)($generalQuote['quote_number']??''),(string)($generalQuote['supplier_name_snapshot']??''),(string)($generalQuote['description']??''),(string)$assetId,$generalQuote['_asset_label']])); if(!str_contains($haystack,$needle)) continue; }
-  if($status!==''&&in_array($status,['approved','rejected'],true)&&(string)$generalQuote['status']!==$status) continue;
+  if($status!==''&&in_array($status,['approved','rejected'],true)&&$quoteStatus!==$status) continue;
   $generalHistoryQuotes[]=$generalQuote;
  }
 }
