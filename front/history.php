@@ -99,6 +99,21 @@ if ($search !== '' && !$embedded) {
         || str_contains(mb_strtolower((string)($q['supplier_quote_number'] ?? '')), $needle)
     ));
 }
+// Cotizaciones aprobadas/rechazadas de activos que usan el flujo general.
+$generalHistoryQuotes = [];
+if (!$embedded) {
+ foreach ($DB->request(['SELECT'=>'*','FROM'=>'glpi_plugin_hh_general_quotes','WHERE'=>['status'=>['approved','rejected']],'ORDER'=>['date_mod DESC','id DESC']]) as $generalQuote) {
+  $type=(string)($generalQuote['itemtype']??''); $assetId=(int)($generalQuote['items_id']??0);
+  if($assetId<1||!class_exists($type)) continue; $assetObject=new $type();
+  if(!$assetObject->getFromDB($assetId)||!$assetObject->can($assetId,READ)) continue;
+  if($type==='Phone'){ $phoneTypeId=(int)($assetObject->fields['phonetypes_id']??0); if(RepairWorkflow::normalize(Reports::dropdownName('glpi_phonetypes',$phoneTypeId))==='handheld') continue; }
+  $assetName=trim((string)($assetObject->fields['name']??'')); $generalQuote['_asset_label']=($assetName!==''?$assetName:$type).' (#'.$assetId.')';
+  if($search!==''){ $needle=mb_strtolower($search); $haystack=mb_strtolower(implode(' ',[(string)($generalQuote['quote_number']??''),(string)($generalQuote['supplier_name_snapshot']??''),(string)($generalQuote['description']??''),(string)$assetId,$generalQuote['_asset_label']])); if(!str_contains($haystack,$needle)) continue; }
+  if($status!==''&&in_array($status,['approved','rejected'],true)&&(string)$generalQuote['status']!==$status) continue;
+  $generalHistoryQuotes[]=$generalQuote;
+ }
+}
+
 if (!$embedded) Html::header(__('Historial de reparaciones', 'hh'), $_SERVER['PHP_SELF'], 'plugins', Dashboard::class);
 $base = '/plugins/hh/front/history.php' . ($embedded ? '?embedded=1&itemtype=' . rawurlencode($itemtype) . '&items_id=' . $itemsId : '');
 ?>
@@ -139,6 +154,13 @@ $base = '/plugins/hh/front/history.php' . ($embedded ? '?embedded=1&itemtype=' .
    <?php if (!$quotes): ?><tr><td colspan="9" class="text-center text-muted py-3">No hay cotizaciones que coincidan con los filtros.</td></tr><?php endif; ?>
    <?php foreach ($quotes as $quote): $s=(string)$quote['status']; $badge=$s==='approved'?'bg-success':($s==='rejected'?'bg-danger':'bg-secondary'); ?><tr><td><strong><?=hhHistoryEscape((string)$quote['name'])?></strong><br><small class="text-muted"><?=hhHistoryEscape(['corrective'=>'Correctiva','preventive'=>'Preventiva','diagnostic'=>'Diagnóstico'][$quote['repair_type']] ?? (string)$quote['repair_type'])?></small></td><td><?=hhHistoryEscape(hhHistoryDate($quote['quote_date'] ?? ''))?></td><td><?=hhHistoryEscape(hhHistoryAsset((string)$quote['itemtype'],(int)$quote['items_id']))?></td><td><?=hhHistoryEscape((string)($quote['supplier_name_snapshot'] ?: 'No especificado'))?></td><td><?=hhHistoryEscape((string)($quote['guide_number'] ?: '—'))?></td><td><span class="badge <?=$badge?>"><?=hhHistoryEscape(hhHistoryStatus($s))?></span></td><td><?=number_format((float)$quote['total_points'],2)?></td><td>$<?=number_format((float)$quote['total_amount_snapshot'],2)?></td><td><a class="btn btn-sm btn-outline-primary" href="<?=hhHistoryEscape($base . ($embedded ? '&' : '?') . 'view=' . (int)$quote['id'])?>">Ver detalle</a></td></tr><?php endforeach; ?>
    </tbody></table></div>
+   <?php if (!$embedded): ?>
+   <h3 class="mt-3">Historial · Otros activos</h3>
+   <div class="table-responsive"><table class="table table-sm table-striped table-hover"><thead><tr><th>N.º cotización</th><th>Fecha</th><th>Activo</th><th>Proveedor</th><th>Descripción</th><th>Estado</th><th>Total</th><th></th></tr></thead><tbody>
+   <?php if (!$generalHistoryQuotes): ?><tr><td colspan="8" class="text-center text-muted py-3">No hay cotizaciones aprobadas o rechazadas de otros activos.</td></tr><?php endif; ?>
+   <?php foreach ($generalHistoryQuotes as $gq): ?><tr><td><strong><?=hhHistoryEscape((string)($gq['quote_number'] ?: ('COT-' . (int)$gq['id'])))?></strong></td><td><?=hhHistoryEscape(hhHistoryDate($gq['quote_date']??''))?></td><td><?=hhHistoryEscape((string)$gq['_asset_label'])?></td><td><?=hhHistoryEscape((string)($gq['supplier_name_snapshot']??'—'))?></td><td><?=hhHistoryEscape((string)($gq['description']??'—'))?></td><td><span class="badge <?=$gq['status']==='approved'?'bg-success':'bg-danger'?>"><?=hhHistoryEscape(hhHistoryStatus((string)$gq['status']))?></span></td><td><?=hhHistoryEscape((string)($gq['currency']??'USD'))?> <?=number_format((float)($gq['total_amount']??0),2)?></td><td><a class="btn btn-sm btn-outline-primary" href="/plugins/hh/front/general_quotes.php?itemtype=<?=rawurlencode((string)$gq['itemtype'])?>&items_id=<?=(int)$gq['items_id']?>&view=history&detail=<?=(int)$gq['id']?>&return_to=history">Ver detalle</a></td></tr><?php endforeach; ?>
+   </tbody></table></div>
+   <?php endif; ?>
   <?php endif; ?>
   </div>
  </div>
