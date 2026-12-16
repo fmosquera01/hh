@@ -118,7 +118,7 @@ final class RepairTab extends CommonGLPI
                 (function(){
                     const root=document.querySelector('.hh-repairs');
                     if(!root)return;
-                    const frames=Array.from(root.querySelectorAll("[data-hh-panel='drafts'] iframe,[data-hh-panel='quotes'] iframe"));
+                    const frames=Array.from(root.querySelectorAll('[data-hh-panel=drafts] iframe,[data-hh-panel=quotes] iframe'));
                     const applyHeight=function(frame,value){
                         const height=Number(value);
                         if(Number.isFinite(height)&&height>0){
@@ -276,7 +276,7 @@ final class RepairTab extends CommonGLPI
                 (function(){
                     const root=document.querySelector('.hh-repairs');
                     if(!root)return;
-                    const frames=Array.from(root.querySelectorAll("[data-hh-panel='drafts'] iframe,[data-hh-panel='quotes'] iframe"));
+                    const frames=Array.from(root.querySelectorAll('[data-hh-panel=drafts] iframe,[data-hh-panel=quotes] iframe'));
                     const applyHeight=function(frame,value){
                         const height=Number(value);
                         if(Number.isFinite(height)&&height>0){
