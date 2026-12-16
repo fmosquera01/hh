@@ -116,20 +116,44 @@ final class RepairTab extends CommonGLPI
             echo "</div></div></div></div>";
             echo "<script>
                 (function(){
-                    // Este script se imprime después del cierre del contenedor .hh-repairs;
-                    // por eso se obtiene desde el documento y no desde currentScript.
                     const root=document.querySelector('.hh-repairs');
                     if(!root)return;
+                    const frames=Array.from(root.querySelectorAll('iframe'));
+                    const applyHeight=function(frame,value){
+                        const height=Number(value);
+                        if(Number.isFinite(height)&&height>0){
+                            const next=Math.max(140,Math.ceil(height));
+                            if(Math.abs(frame.clientHeight-next)>2)frame.style.height=next+'px';
+                        }
+                    };
+                    const measure=function(frame){
+                        try{
+                            const doc=frame.contentDocument;
+                            if(!doc)return;
+                            const content=doc.querySelector('.hh-gq,.hh-quotes')||doc.body;
+                            if(!content)return;
+                            const height=Math.max(content.scrollHeight,content.getBoundingClientRect().bottom+doc.defaultView.scrollY)+8;
+                            applyHeight(frame,height);
+                        }catch(error){/* El contenido puede no estar disponible durante una navegación. */}
+                    };
+                    const observeFrame=function(frame){
+                        const attach=function(){
+                            try{
+                                const doc=frame.contentDocument;
+                                const content=doc&&(doc.querySelector('.hh-gq,.hh-quotes')||doc.body);
+                                if(!content)return;
+                                measure(frame);
+                                if('ResizeObserver'in window)new ResizeObserver(function(){measure(frame);}).observe(content);
+                                if('MutationObserver'in window)new MutationObserver(function(){measure(frame);}).observe(content,{childList:true,subtree:true,attributes:true,characterData:true});
+                            }catch(error){/* Se vuelve a conectar en el siguiente evento load. */}
+                        };
+                        frame.addEventListener('load',attach);
+                        attach();
+                    };
+                    frames.forEach(observeFrame);
                     window.addEventListener('message',function(event){
                         if(event.origin!==window.location.origin||!event.data||event.data.type!=='hh-gq-resize')return;
-                        root.querySelectorAll('iframe').forEach(function(frame){
-                            if(frame.contentWindow===event.source){
-                                const height=Number(event.data.height);
-                                if(Number.isFinite(height)&&height>0){
-                                    frame.style.height=Math.max(140,Math.ceil(height))+'px';
-                                }
-                            }
-                        });
+                        frames.forEach(function(frame){if(frame.contentWindow===event.source)applyHeight(frame,event.data.height);});
                     });
                 })();
             </script>";
@@ -248,7 +272,49 @@ final class RepairTab extends CommonGLPI
         echo "<div class='hh-tab-panel' data-hh-panel='quotes'><iframe title='Cotizaciones del activo' src='" . self::e($quotesUrl) . "' scrolling='no' style='height:140px' loading='eager'></iframe></div>";
         echo "<div class='hh-tab-panel' data-hh-panel='history'><iframe title='Historial de reparaciones de este activo' src='" . self::e($historyUrl) . "' scrolling='no' style='height:140px' loading='lazy'></iframe></div>";
         echo "</div></div>";
-        echo "<script>(function(){const card=document.currentScript.parentElement;const frames=card.querySelectorAll('iframe');const resize=function(event){if(event.origin!==window.location.origin||!event.data||event.data.type!=='hh-gq-resize')return;frames.forEach(function(frame){if(frame.contentWindow===event.source){const h=Number(event.data.height);if(Number.isFinite(h)&&h>0)frame.style.height=Math.max(140,Math.ceil(h))+'px';}});};window.addEventListener('message',resize);})();</script>";
+            echo "<script>
+                (function(){
+                    const root=document.querySelector('.hh-repairs');
+                    if(!root)return;
+                    const frames=Array.from(root.querySelectorAll('iframe'));
+                    const applyHeight=function(frame,value){
+                        const height=Number(value);
+                        if(Number.isFinite(height)&&height>0){
+                            const next=Math.max(140,Math.ceil(height));
+                            if(Math.abs(frame.clientHeight-next)>2)frame.style.height=next+'px';
+                        }
+                    };
+                    const measure=function(frame){
+                        try{
+                            const doc=frame.contentDocument;
+                            if(!doc)return;
+                            const content=doc.querySelector('.hh-gq,.hh-quotes')||doc.body;
+                            if(!content)return;
+                            const height=Math.max(content.scrollHeight,content.getBoundingClientRect().bottom+doc.defaultView.scrollY)+8;
+                            applyHeight(frame,height);
+                        }catch(error){/* El contenido puede no estar disponible durante una navegación. */}
+                    };
+                    const observeFrame=function(frame){
+                        const attach=function(){
+                            try{
+                                const doc=frame.contentDocument;
+                                const content=doc&&(doc.querySelector('.hh-gq,.hh-quotes')||doc.body);
+                                if(!content)return;
+                                measure(frame);
+                                if('ResizeObserver'in window)new ResizeObserver(function(){measure(frame);}).observe(content);
+                                if('MutationObserver'in window)new MutationObserver(function(){measure(frame);}).observe(content,{childList:true,subtree:true,attributes:true,characterData:true});
+                            }catch(error){/* Se vuelve a conectar en el siguiente evento load. */}
+                        };
+                        frame.addEventListener('load',attach);
+                        attach();
+                    };
+                    frames.forEach(observeFrame);
+                    window.addEventListener('message',function(event){
+                        if(event.origin!==window.location.origin||!event.data||event.data.type!=='hh-gq-resize')return;
+                        frames.forEach(function(frame){if(frame.contentWindow===event.source)applyHeight(frame,event.data.height);});
+                    });
+                })();
+            </script>";
         return true;
     }
 
