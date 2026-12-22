@@ -117,6 +117,7 @@ if ($locationItemTypes !== [] && $locationItemIds !== [] && $DB->tableExists('gl
 }
 $locationRepairAnalytics = RepairAnalytics::getExecutedRepairSummary($locationInventory);
 $locationAgeSummary = [];
+$locationRenewalYears = (int) RepairAlerts::getPolicy()['renewal_years'];
 $locationRepairSummary = [];
 $locationToday = new \DateTimeImmutable('today');
 foreach ($assetsByLocation as $locationName => $locationAssets) {
@@ -124,17 +125,11 @@ foreach ($assetsByLocation as $locationName => $locationAssets) {
     $ageCount = 0;
     $ageOver3 = 0;
     $ageOver5 = 0;
-    $estimatedDates = 0;
     $repairs = 0;
     $assetsWithRepairs = 0;
     foreach ($locationAssets as $locationAsset) {
         $assetKey = (string)$locationAsset['itemtype'] . ':' . (int)$locationAsset['id'];
         $purchaseDate = trim((string)($locationPurchaseDates[$assetKey] ?? ''));
-        $isEstimatedDate = false;
-        if ($purchaseDate === '' || $purchaseDate === '0000-00-00') {
-            $purchaseDate = trim((string)($locationAsset['date_creation'] ?? ''));
-            $isEstimatedDate = $purchaseDate !== '' && $purchaseDate !== '0000-00-00';
-        }
         if ($purchaseDate !== '' && $purchaseDate !== '0000-00-00') {
             try {
                 $purchase = new \DateTimeImmutable($purchaseDate);
@@ -144,8 +139,7 @@ foreach ($assetsByLocation as $locationName => $locationAssets) {
                     $ageTotal += $age;
                     $ageCount++;
                     if ($age >= 3) $ageOver3++;
-                    if ($age >= 5) $ageOver5++;
-                    if ($isEstimatedDate) $estimatedDates++;
+                    if ($age >= $locationRenewalYears) $ageOver5++;
                 }
             } catch (\Throwable $e) {
                 // Fechas no válidas se excluyen del promedio.
@@ -162,7 +156,6 @@ foreach ($assetsByLocation as $locationName => $locationAssets) {
         'age_count' => $ageCount,
         'over_3' => $ageOver3,
         'over_5' => $ageOver5,
-        'estimated_dates' => $estimatedDates,
     ];
     $locationRepairSummary[] = [
         'name' => (string)$locationName,
@@ -172,8 +165,8 @@ foreach ($assetsByLocation as $locationName => $locationAssets) {
     ];
 }
 usort($locationAgeSummary, static function (array $a, array $b): int {
-    return (($b['average_age'] ?? -1) <=> ($a['average_age'] ?? -1))
-        ?: ($b['over_5'] <=> $a['over_5'])
+    return ($b['over_5'] <=> $a['over_5'])
+        ?: (($b['average_age'] ?? -1) <=> ($a['average_age'] ?? -1))
         ?: strnatcasecmp($a['name'], $b['name']);
 });
 usort($locationRepairSummary, static function (array $a, array $b): int {
@@ -742,17 +735,17 @@ Html::header(__('Dashboard gerencial de activos y reparaciones', 'hh'), $_SERVER
   </div>
  </div>
  <div class="row g-3 mb-3">
-  <div class="col-xl-6"><section class="analysis-card"><div class="analysis-head">Ubicaciones con equipos más antiguos</div><div class="analysis-body">
-   <?php if ($locationAgeSummary === []): ?><p class="text-muted small">Sin datos de antigüedad para estos filtros.</p><?php else: $maxLocationAge = max(1.0, ...array_map(static fn(array $item): float => (float)($item['average_age'] ?? 0), $locationAgeSummary)); foreach ($locationAgeSummary as $i => $location): ?>
+  <div class="col-xl-6"><section class="analysis-card"><div class="analysis-head">Equipos con <?=$locationRenewalYears?>+ años por ubicación</div><div class="analysis-body">
+   <?php if ($locationAgeSummary === []): ?><p class="text-muted small">Sin datos de antigüedad para estos filtros.</p><?php else: $maxLocationAge = max(1, ...array_column($locationAgeSummary, 'over_5')); foreach ($locationAgeSummary as $i => $location): ?>
     <div class="location-ranking-row"<?= $i >= 5 ? ' hidden data-location-extra="age"' : '' ?>>
-     <div class="d-flex justify-content-between gap-2"><span><?=($i + 1)?>. <strong><?=hhReportEscape($location['name'])?></strong> <span class="text-muted">· <?=$location['age_count']?> con fecha</span></span><strong><?=$location['average_age'] === null ? '—' : number_format((float)$location['average_age'], 1) . ' años'?></strong></div>
-     <div class="metric-track mt-1"><div class="metric-fill warning" style="width:<?=min(100,((float)($location['average_age'] ?? 0)/$maxLocationAge)*100)?>%"></div></div>
-     <div class="text-muted small mb-2">≥ 3 años: <?=number_format($location['over_3'])?> · ≥ 5 años: <?=number_format($location['over_5'])?><?php if ($location['estimated_dates'] > 0): ?> · <?=number_format($location['estimated_dates'])?> con fecha estimada<?php endif; ?></div>
+     <div class="d-flex justify-content-between gap-2"><span><?=($i + 1)?>. <strong><?=hhReportEscape($location['name'])?></strong> <span class="text-muted">· <?=$location['age_count']?> con fecha de compra</span></span><strong><?=number_format($location['over_5'])?> equipos</strong></div>
+     <div class="metric-track mt-1"><div class="metric-fill warning" style="width:<?=min(100,((int)$location['over_5']/$maxLocationAge)*100)?>%"></div></div>
+     <div class="text-muted small mb-2">Promedio de antigüedad: <?=$location['average_age'] === null ? '—' : number_format((float)$location['average_age'], 1) . ' años'?></div>
     </div>
    <?php endforeach; if (count($locationAgeSummary) > 5): ?>
     <button type="button" class="btn btn-sm btn-outline-secondary mt-2" data-location-toggle="age" aria-expanded="false">Ver todas las ubicaciones (<?=count($locationAgeSummary)?>)</button>
    <?php endif; endif; ?>
-   <p class="text-muted small mt-2 mb-0">Promedio calculado con fecha de compra; si falta, se usa la fecha de creación del activo como referencia estimada. Solo considera los activos filtrados.</p>
+   <p class="text-muted small mt-2 mb-0">Cuenta equipos cuya fecha de compra alcanza el umbral de <?=$locationRenewalYears?> años, usando el mismo criterio del indicador general. La suma por ubicación debe coincidir con el total de equipos <?=$locationRenewalYears?>+ años. Solo considera los activos filtrados; equipos sin fecha de compra no se clasifican.</p>
   </div></section></div>
   <div class="col-xl-6"><section class="analysis-card"><div class="analysis-head">Ubicaciones con más reparaciones aprobadas</div><div class="analysis-body">
    <?php if ($locationRepairSummary === []): ?><p class="text-muted small">Sin datos de reparaciones para estos filtros.</p><?php else: $maxLocationRepairs = max(1, ...array_map(static fn(array $item): int => (int)$item['repairs'], $locationRepairSummary)); foreach ($locationRepairSummary as $i => $location): ?>
