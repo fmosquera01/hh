@@ -11,6 +11,8 @@ use GlpiPlugin\Hh\RepairAlerts;
 include('../../../inc/includes.php');
 
 Session::checkLoginUser();
+
+global $DB;
 Rights::require(Rights::REPORTS);
 
 $year = filter_var($_GET['year'] ?? date('Y'), FILTER_VALIDATE_INT);
