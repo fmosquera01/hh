@@ -91,6 +91,95 @@ foreach ($locationInventory as $locationAsset) {
     }
     $assetsByLocation[$locationName][] = $locationAsset;
 }
+
+// Enriquecer el análisis por ubicación con fechas de compra y reparaciones aprobadas.
+// La ubicación atribuida es la actual del activo, no necesariamente la que tenía al dañarse.
+$locationPurchaseDates = [];
+$locationItemTypes = [];
+$locationItemIds = [];
+foreach ($locationInventory as $locationAsset) {
+    $locationItemTypes[(string)$locationAsset['itemtype']] = (string)$locationAsset['itemtype'];
+    $locationItemIds[(int)$locationAsset['id']] = (int)$locationAsset['id'];
+}
+if ($locationItemTypes !== [] && $locationItemIds !== [] && $DB->tableExists('glpi_infocoms')) {
+    foreach ($DB->request([
+        'SELECT' => ['itemtype', 'items_id', 'buy_date'],
+        'FROM' => 'glpi_infocoms',
+        'WHERE' => [
+            'itemtype' => array_values($locationItemTypes),
+            'items_id' => array_values($locationItemIds),
+        ],
+    ]) as $info) {
+        $key = (string)$info['itemtype'] . ':' . (int)$info['items_id'];
+        $locationPurchaseDates[$key] = trim((string)($info['buy_date'] ?? ''));
+    }
+}
+$locationRepairAnalytics = RepairAnalytics::getExecutedRepairSummary($locationInventory);
+$locationAgeSummary = [];
+$locationRepairSummary = [];
+$locationToday = new \\DateTimeImmutable('today');
+foreach ($assetsByLocation as $locationName => $locationAssets) {
+    $ageTotal = 0.0;
+    $ageCount = 0;
+    $ageOver3 = 0;
+    $ageOver5 = 0;
+    $estimatedDates = 0;
+    $repairs = 0;
+    $assetsWithRepairs = 0;
+    foreach ($locationAssets as $locationAsset) {
+        $assetKey = (string)$locationAsset['itemtype'] . ':' . (int)$locationAsset['id'];
+        $purchaseDate = trim((string)($locationPurchaseDates[$assetKey] ?? ''));
+        $isEstimatedDate = false;
+        if ($purchaseDate === '' || $purchaseDate === '0000-00-00') {
+            $purchaseDate = trim((string)($locationAsset['date_creation'] ?? ''));
+            $isEstimatedDate = $purchaseDate !== '' && $purchaseDate !== '0000-00-00';
+        }
+        if ($purchaseDate !== '' && $purchaseDate !== '0000-00-00') {
+            try {
+                $purchase = new \\DateTimeImmutable($purchaseDate);
+                if ($purchase <= $locationToday) {
+                    $diff = $purchase->diff($locationToday);
+                    $age = $diff->y + ($diff->m / 12) + ($diff->d / 365.25);
+                    $ageTotal += $age;
+                    $ageCount++;
+                    if ($age >= 3) $ageOver3++;
+                    if ($age >= 5) $ageOver5++;
+                    if ($isEstimatedDate) $estimatedDates++;
+                }
+            } catch (\\Throwable $e) {
+                // Fechas no válidas se excluyen del promedio.
+            }
+        }
+        $assetRepairs = (int)($locationRepairAnalytics['by_asset'][$assetKey]['repair_count'] ?? 0);
+        $repairs += $assetRepairs;
+        if ($assetRepairs > 0) $assetsWithRepairs++;
+    }
+    $locationAgeSummary[] = [
+        'name' => (string)$locationName,
+        'total' => count($locationAssets),
+        'average_age' => $ageCount > 0 ? $ageTotal / $ageCount : null,
+        'age_count' => $ageCount,
+        'over_3' => $ageOver3,
+        'over_5' => $ageOver5,
+        'estimated_dates' => $estimatedDates,
+    ];
+    $locationRepairSummary[] = [
+        'name' => (string)$locationName,
+        'total' => count($locationAssets),
+        'repairs' => $repairs,
+        'assets_repaired' => $assetsWithRepairs,
+    ];
+}
+usort($locationAgeSummary, static function (array $a, array $b): int {
+    return (($b['average_age'] ?? -1) <=> ($a['average_age'] ?? -1))
+        ?: ($b['over_5'] <=> $a['over_5'])
+        ?: strnatcasecmp($a['name'], $b['name']);
+});
+usort($locationRepairSummary, static function (array $a, array $b): int {
+    return ($b['repairs'] <=> $a['repairs'])
+        ?: ($b['assets_repaired'] <=> $a['assets_repaired'])
+        ?: strnatcasecmp($a['name'], $b['name']);
+});
 $locationSummary = [];
 foreach ($assetsByLocation as $locationName => $locationAssets) {
     $counts = RepairWorkflow::getDashboardCounts($locationAssets);
@@ -648,6 +737,21 @@ Html::header(__('Dashboard gerencial de activos y reparaciones', 'hh'), $_SERVER
    <?php endforeach; endif; ?>
    <p class="text-muted small mt-3 mb-0">Incluye todos los tipos de activos visibles para tu perfil y las entidades activas; es independiente de los filtros del inventario detallado. Operativos agrupa LIBRE, ASIGNADO, PRÉSTAMO y RESERVADO; reparación agrupa REPARACIÓN Sistemas y REPARACIÓN Proveedor.</p>
   </div>
+ </div>
+ <div class="row g-3 mb-3">
+  <div class="col-xl-6"><section class="analysis-card"><div class="analysis-head">Ubicaciones con equipos más antiguos</div><div class="analysis-body">
+   <?php if ($locationAgeSummary === []): ?><p class="text-muted small">Sin datos de antigüedad.</p><?php else: foreach (array_slice($locationAgeSummary, 0, 8) as $i => $location): ?>
+    <div class="rank-row"><span><?=($i + 1)?>. <strong><?=hhReportEscape($location['name'])?></strong><span class="text-muted"> · <?=$location['age_count']?> con fecha</span></span><strong><?=$location['average_age'] === null ? '—' : number_format((float)$location['average_age'], 1) . ' años'?></strong></div>
+    <div class="text-muted small mb-2">≥ 3 años: <?=number_format($location['over_3'])?> · ≥ 5 años: <?=number_format($location['over_5'])?><?php if ($location['estimated_dates'] > 0): ?> · <?=number_format($location['estimated_dates'])?> con fecha estimada<?php endif; ?></div>
+   <?php endforeach; endif; ?>
+   <p class="text-muted small mt-2 mb-0">Promedio calculado con fecha de compra; si falta, se usa la fecha de creación del activo como referencia estimada. Se excluyen fechas futuras o inválidas.</p>
+  </div></section></div>
+  <div class="col-xl-6"><section class="analysis-card"><div class="analysis-head">Ubicaciones con más reparaciones aprobadas</div><div class="analysis-body">
+   <?php if ($locationRepairSummary === []): ?><p class="text-muted small">Sin datos de reparaciones.</p><?php else: foreach (array_slice($locationRepairSummary, 0, 8) as $i => $location): ?>
+    <div class="rank-row"><span><?=($i + 1)?>. <strong><?=hhReportEscape($location['name'])?></strong><span class="text-muted"> · <?=$location['assets_repaired']?> equipos reparados de <?=$location['total']?></span></span><strong><?=number_format($location['repairs'])?></strong></div>
+   <?php endforeach; endif; ?>
+   <p class="text-muted small mt-2 mb-0">Cuenta cotizaciones aprobadas asociadas a tickets de reparación. Se agrupan por la ubicación actual del activo, que puede ser distinta del área donde ocurrió la falla.</p>
+  </div></section></div>
  </div>
 <div class="row g-3 mb-3">
   <div class="col-xl-4"><section class="analysis-card"><div class="analysis-head">Antigüedad del inventario</div><div class="analysis-body">
