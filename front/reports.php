@@ -80,9 +80,8 @@ $inventory = array_values(array_filter($baseInventory, static function (array $a
         && ($modelFilter === '' || $modelFilter === $modelKey);
 }));
 
-// Location overview intentionally uses the complete permission-filtered inventory,
-// independent of the default Hand Held view and the detail filters above.
-$locationInventory = Reports::getInventory(null, null, false);
+// All location charts follow the exact same filters as the inventory table.
+$locationInventory = $inventory;
 $assetsByLocation = [];
 foreach ($locationInventory as $locationAsset) {
     $locationName = trim((string) ($locationAsset['location_name'] ?? ''));
@@ -707,7 +706,7 @@ Html::header(__('Dashboard gerencial de activos y reparaciones', 'hh'), $_SERVER
 <div class="card mb-3">
   <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
    <h3 class="card-title mb-0">Activos por ubicación y estado</h3>
-   <span class="text-muted small"><?=number_format(count($locationInventory))?> activos · inventario completo</span>
+   <span class="text-muted small"><?=number_format(count($locationInventory))?> activos · filtros aplicados</span>
   </div>
   <div class="card-body">
    <div class="location-legend mb-2">
@@ -717,9 +716,9 @@ Html::header(__('Dashboard gerencial de activos y reparaciones', 'hh'), $_SERVER
     <span><i class="location-dot other"></i>Otros / sin estado reconocido</span>
    </div>
    <?php if ($locationSummary === []): ?>
-    <p class="text-muted small mb-0">No hay activos para mostrar.</p>
-   <?php else: foreach ($locationSummary as $location): $total = max(1, (int)$location['total']); ?>
-    <div class="location-chart-row">
+    <p class="text-muted small mb-0">No hay activos para los filtros seleccionados.</p>
+   <?php else: foreach ($locationSummary as $i => $location): $total = max(1, (int)$location['total']); ?>
+    <div class="location-chart-row"<?= $i >= 5 ? ' hidden data-location-extra="state"' : '' ?>>
      <div class="location-chart-name"><?=hhReportEscape($location['name'])?></div>
      <div class="location-stack" role="img" aria-label="<?=hhReportEscape($location['name'])?>: <?=$location['operational']?> operativos, <?=$location['damaged']?> dañados, <?=$location['repair']?> en reparación, <?=$location['other']?> otros">
       <?php foreach (['operational','damaged','repair','other'] as $segment): ?>
@@ -734,23 +733,35 @@ Html::header(__('Dashboard gerencial de activos y reparaciones', 'hh'), $_SERVER
       <?php if ((int)$location['other'] > 0): ?><span>Otros: <strong><?=number_format((int)$location['other'])?></strong></span><?php endif; ?>
      </div>
     </div>
-   <?php endforeach; endif; ?>
-   <p class="text-muted small mt-3 mb-0">Incluye todos los tipos de activos visibles para tu perfil y las entidades activas; es independiente de los filtros del inventario detallado. Operativos agrupa LIBRE, ASIGNADO, PRÉSTAMO y RESERVADO; reparación agrupa REPARACIÓN Sistemas y REPARACIÓN Proveedor.</p>
+   <?php endforeach; if (count($locationSummary) > 5): ?>
+    <button type="button" class="btn btn-sm btn-outline-secondary mt-3" data-location-toggle="state" aria-expanded="false">Ver todas las ubicaciones (<?=count($locationSummary)?>)</button>
+   <?php endif; endif; ?>
+   <p class="text-muted small mt-3 mb-0">Solo aparecen ubicaciones con activos que cumplen los filtros seleccionados. Operativos agrupa LIBRE, ASIGNADO, PRÉSTAMO y RESERVADO; reparación agrupa REPARACIÓN Sistemas y REPARACIÓN Proveedor.</p>
   </div>
  </div>
  <div class="row g-3 mb-3">
   <div class="col-xl-6"><section class="analysis-card"><div class="analysis-head">Ubicaciones con equipos más antiguos</div><div class="analysis-body">
-   <?php if ($locationAgeSummary === []): ?><p class="text-muted small">Sin datos de antigüedad.</p><?php else: foreach (array_slice($locationAgeSummary, 0, 8) as $i => $location): ?>
-    <div class="rank-row"><span><?=($i + 1)?>. <strong><?=hhReportEscape($location['name'])?></strong><span class="text-muted"> · <?=$location['age_count']?> con fecha</span></span><strong><?=$location['average_age'] === null ? '—' : number_format((float)$location['average_age'], 1) . ' años'?></strong></div>
-    <div class="text-muted small mb-2">≥ 3 años: <?=number_format($location['over_3'])?> · ≥ 5 años: <?=number_format($location['over_5'])?><?php if ($location['estimated_dates'] > 0): ?> · <?=number_format($location['estimated_dates'])?> con fecha estimada<?php endif; ?></div>
-   <?php endforeach; endif; ?>
-   <p class="text-muted small mt-2 mb-0">Promedio calculado con fecha de compra; si falta, se usa la fecha de creación del activo como referencia estimada. Se excluyen fechas futuras o inválidas.</p>
+   <?php if ($locationAgeSummary === []): ?><p class="text-muted small">Sin datos de antigüedad para estos filtros.</p><?php else: $maxLocationAge = max(1.0, ...array_map(static fn(array $item): float => (float)($item['average_age'] ?? 0), $locationAgeSummary)); foreach ($locationAgeSummary as $i => $location): ?>
+    <div class="location-ranking-row"<?= $i >= 5 ? ' hidden data-location-extra="age"' : '' ?>>
+     <div class="d-flex justify-content-between gap-2"><span><?=($i + 1)?>. <strong><?=hhReportEscape($location['name'])?></strong> <span class="text-muted">· <?=$location['age_count']?> con fecha</span></span><strong><?=$location['average_age'] === null ? '—' : number_format((float)$location['average_age'], 1) . ' años'?></strong></div>
+     <div class="metric-track mt-1"><div class="metric-fill warning" style="width:<?=min(100,((float)($location['average_age'] ?? 0)/$maxLocationAge)*100)?>%"></div></div>
+     <div class="text-muted small mb-2">≥ 3 años: <?=number_format($location['over_3'])?> · ≥ 5 años: <?=number_format($location['over_5'])?><?php if ($location['estimated_dates'] > 0): ?> · <?=number_format($location['estimated_dates'])?> con fecha estimada<?php endif; ?></div>
+    </div>
+   <?php endforeach; if (count($locationAgeSummary) > 5): ?>
+    <button type="button" class="btn btn-sm btn-outline-secondary mt-2" data-location-toggle="age" aria-expanded="false">Ver todas las ubicaciones (<?=count($locationAgeSummary)?>)</button>
+   <?php endif; endif; ?>
+   <p class="text-muted small mt-2 mb-0">Promedio calculado con fecha de compra; si falta, se usa la fecha de creación del activo como referencia estimada. Solo considera los activos filtrados.</p>
   </div></section></div>
   <div class="col-xl-6"><section class="analysis-card"><div class="analysis-head">Ubicaciones con más reparaciones aprobadas</div><div class="analysis-body">
-   <?php if ($locationRepairSummary === []): ?><p class="text-muted small">Sin datos de reparaciones.</p><?php else: foreach (array_slice($locationRepairSummary, 0, 8) as $i => $location): ?>
-    <div class="rank-row"><span><?=($i + 1)?>. <strong><?=hhReportEscape($location['name'])?></strong><span class="text-muted"> · <?=$location['assets_repaired']?> equipos reparados de <?=$location['total']?></span></span><strong><?=number_format($location['repairs'])?></strong></div>
-   <?php endforeach; endif; ?>
-   <p class="text-muted small mt-2 mb-0">Cuenta cotizaciones aprobadas asociadas a tickets de reparación. Se agrupan por la ubicación actual del activo, que puede ser distinta del área donde ocurrió la falla.</p>
+   <?php if ($locationRepairSummary === []): ?><p class="text-muted small">Sin datos de reparaciones para estos filtros.</p><?php else: $maxLocationRepairs = max(1, ...array_map(static fn(array $item): int => (int)$item['repairs'], $locationRepairSummary)); foreach ($locationRepairSummary as $i => $location): ?>
+    <div class="location-ranking-row"<?= $i >= 5 ? ' hidden data-location-extra="repairs"' : '' ?>>
+     <div class="d-flex justify-content-between gap-2"><span><?=($i + 1)?>. <strong><?=hhReportEscape($location['name'])?></strong> <span class="text-muted">· <?=$location['assets_repaired']?> equipos de <?=$location['total']?></span></span><strong><?=number_format($location['repairs'])?></strong></div>
+     <div class="metric-track mt-1 mb-2"><div class="metric-fill danger" style="width:<?=((int)$location['repairs']/$maxLocationRepairs)*100?>%"></div></div>
+    </div>
+   <?php endforeach; if (count($locationRepairSummary) > 5): ?>
+    <button type="button" class="btn btn-sm btn-outline-secondary mt-2" data-location-toggle="repairs" aria-expanded="false">Ver todas las ubicaciones (<?=count($locationRepairSummary)?>)</button>
+   <?php endif; endif; ?>
+   <p class="text-muted small mt-2 mb-0">Cuenta cotizaciones aprobadas asociadas a tickets de reparación. Se agrupan por ubicación actual del activo, que puede ser distinta del área donde ocurrió la falla. Solo considera los activos filtrados.</p>
   </div></section></div>
  </div>
 <div class="row g-3 mb-3">
@@ -804,6 +815,16 @@ Html::header(__('Dashboard gerencial de activos y reparaciones', 'hh'), $_SERVER
   <div class="alert alert-info mt-3 mb-0"><strong>Criterio de ejecución:</strong> una cotización aprobada se considera reparación con retorno confirmado solo cuando tiene fecha de retorno registrada. Los repuestos se contabilizan desde el detalle de esa cotización; los borradores, rechazados y aprobados sin retorno no se presentan como piezas instaladas. El libro Excel incluye hojas separadas de inventario, resumen mensual, repuestos y filtros aplicados. También está disponible la exportación CSV y la impresión del informe en PDF desde el navegador.</div>
 <script>
 (function(){
+ document.querySelectorAll('[data-location-toggle]').forEach(button=>{
+  button.addEventListener('click',()=>{
+   const key=button.getAttribute('data-location-toggle');
+   const rows=document.querySelectorAll('[data-location-extra="'+key+'"]');
+   const opening=button.getAttribute('aria-expanded')!=='true';
+   rows.forEach(row=>{row.hidden=!opening;});
+   button.setAttribute('aria-expanded',opening?'true':'false');
+   button.textContent=opening?'Mostrar solo top 5':'Ver todas las ubicaciones ('+(rows.length+5)+')';
+  });
+ });
  const toggleSection=(buttonId,contentId,labelId,iconId,openText,closeText)=>{
   const button=document.getElementById(buttonId),content=document.getElementById(contentId);if(!button||!content)return;
   button.addEventListener('click',()=>{const opening=content.hidden;content.hidden=!opening;button.setAttribute('aria-expanded',opening?'true':'false');document.getElementById(labelId).textContent=opening?closeText:openText;document.getElementById(iconId).textContent=opening?'−':'＋';if(opening)content.querySelectorAll('.hh-touch-scroll').forEach(el=>el.dispatchEvent(new Event('hh:refresh-scroll')));});
