@@ -38,7 +38,7 @@ final class Reports
         ];
     }
 
-    public static function getInventory(?string $search = null, ?string $filterType = null): array
+    public static function getInventory(?string $search = null, ?string $filterType = null, bool $includeRelatedData = true): array
     {
         global $DB;
         $assets = [];
@@ -60,7 +60,7 @@ final class Reports
                 $metadata = self::getSubtypeModelMetadata($itemtype);
                 $isCustom = is_a($itemtype, 'Glpi\\Asset\\Asset', true);
                 $fields = ['id', 'name'];
-                foreach (['serial', 'otherserial', 'manufacturers_id', 'states_id', 'date_creation', 'is_deleted', 'is_template'] as $field) {
+                foreach (['serial', 'otherserial', 'manufacturers_id', 'states_id', 'locations_id', 'date_creation', 'is_deleted', 'is_template'] as $field) {
                     if ($DB->fieldExists($table, $field)) {
                         $fields[] = $field;
                     }
@@ -116,6 +116,8 @@ final class Reports
                         'otherserial' => (string) ($row['otherserial'] ?? ''),
                         'status_id' => (int) ($row['states_id'] ?? 0),
                         'status_name' => self::dropdownName('glpi_states', (int) ($row['states_id'] ?? 0)),
+                        'location_id' => (int) ($row['locations_id'] ?? 0),
+                        'location_name' => self::dropdownName('glpi_locations', (int) ($row['locations_id'] ?? 0)),
                         'manufacturer' => self::dropdownName('glpi_manufacturers', (int) ($row['manufacturers_id'] ?? 0)),
                         'contract_type' => '',
                         'purchase_date' => '',
@@ -130,8 +132,10 @@ final class Reports
                 continue;
             }
         }
-        self::addFinancialAndRepairData($assets);
-        self::addContractTypeData($assets);
+        if ($includeRelatedData) {
+            self::addFinancialAndRepairData($assets);
+            self::addContractTypeData($assets);
+        }
         if ($search !== null && trim($search) !== '') {
             $needle = mb_strtolower(trim($search));
             $assets = array_filter($assets, static function (array $asset) use ($needle): bool {
