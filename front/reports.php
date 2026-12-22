@@ -117,7 +117,7 @@ if ($locationItemTypes !== [] && $locationItemIds !== [] && $DB->tableExists('gl
 $locationRepairAnalytics = RepairAnalytics::getExecutedRepairSummary($locationInventory);
 $locationAgeSummary = [];
 $locationRepairSummary = [];
-$locationToday = new \\DateTimeImmutable('today');
+$locationToday = new \DateTimeImmutable('today');
 foreach ($assetsByLocation as $locationName => $locationAssets) {
     $ageTotal = 0.0;
     $ageCount = 0;
@@ -136,7 +136,7 @@ foreach ($assetsByLocation as $locationName => $locationAssets) {
         }
         if ($purchaseDate !== '' && $purchaseDate !== '0000-00-00') {
             try {
-                $purchase = new \\DateTimeImmutable($purchaseDate);
+                $purchase = new \DateTimeImmutable($purchaseDate);
                 if ($purchase <= $locationToday) {
                     $diff = $purchase->diff($locationToday);
                     $age = $diff->y + ($diff->m / 12) + ($diff->d / 365.25);
@@ -146,7 +146,7 @@ foreach ($assetsByLocation as $locationName => $locationAssets) {
                     if ($age >= 5) $ageOver5++;
                     if ($isEstimatedDate) $estimatedDates++;
                 }
-            } catch (\\Throwable $e) {
+            } catch (\Throwable $e) {
                 // Fechas no válidas se excluyen del promedio.
             }
         }
