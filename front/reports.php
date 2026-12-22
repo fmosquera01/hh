@@ -139,7 +139,7 @@ foreach ($assetsByLocation as $locationName => $locationAssets) {
                         $ageBuckets[(string)$completedYears]++;
                     }
                 }
-            } catch (\\Throwable $e) {
+            } catch (\Throwable $e) {
                 // Invalid purchase dates are excluded from age buckets.
             }
         }
