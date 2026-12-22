@@ -292,10 +292,18 @@ $contractTypeCounts = [];
 foreach ($inventory as $asset) {
     $typeLabel = trim((string) ($asset['type_name'] ?? '')) ?: 'Tipo no especificado';
     $modelLabel = trim((string) ($asset['model_name'] ?? '')) ?: 'Modelo no especificado';
-    $contractLabel = trim((string) ($asset['contract_type'] ?? 'Sin contrato')) ?: 'Sin contrato';
+    $contractLabels = array_unique(array_filter(array_map(
+        'trim',
+        explode(',', trim((string) ($asset['contract_type'] ?? 'Sin contrato')) ?: 'Sin contrato')
+    )));
+    if ($contractLabels === []) {
+        $contractLabels = ['Sin contrato'];
+    }
     $assetTypeCounts[$typeLabel] = ($assetTypeCounts[$typeLabel] ?? 0) + 1;
     $assetModelCounts[$modelLabel] = ($assetModelCounts[$modelLabel] ?? 0) + 1;
-    $contractTypeCounts[$contractLabel] = ($contractTypeCounts[$contractLabel] ?? 0) + 1;
+    foreach ($contractLabels as $contractLabel) {
+        $contractTypeCounts[$contractLabel] = ($contractTypeCounts[$contractLabel] ?? 0) + 1;
+    }
 }
 arsort($assetTypeCounts);
 arsort($assetModelCounts);
@@ -559,6 +567,10 @@ Html::header(__('Dashboard gerencial de activos y reparaciones', 'hh'), $_SERVER
 .hh-reports .metric-track{height:11px;background:var(--tblr-bg-surface-secondary);border-radius:20px;overflow:hidden}
 .hh-reports .metric-fill{height:100%;border-radius:20px;background:var(--tblr-primary)}
 .hh-reports .metric-fill.warning{background:var(--tblr-warning)}.hh-reports .metric-fill.danger{background:var(--tblr-danger)}.hh-reports .metric-fill.success{background:var(--tblr-success)}
+.hh-reports .contract-fill-0{background:#206bc4}.hh-reports .contract-fill-1{background:#2fb344}
+.hh-reports .contract-fill-2{background:#f59f00}.hh-reports .contract-fill-3{background:#d63939}
+.hh-reports .contract-fill-4{background:#ae3ec9}.hh-reports .contract-fill-5{background:#0ca678}
+.hh-reports .contract-fill-6{background:#f76707}.hh-reports .contract-fill-7{background:#4263eb}
 .hh-reports .rank-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--tblr-border-color);font-size:12px}
 .hh-reports .rank-row:last-child{border-bottom:0}
 .hh-reports .location-chart-row{display:grid;grid-template-columns:minmax(130px,190px) minmax(120px,1fr) 54px;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--tblr-border-color)}
@@ -685,7 +697,19 @@ Html::header(__('Dashboard gerencial de activos y reparaciones', 'hh'), $_SERVER
    <div class="progress mb-3" style="height:12px"><div class="progress-bar bg-warning" style="width:<?=$totalAssets>0?min(100,($repairedAssets/$totalAssets)*100):0?>%"></div></div>
    <div class="d-flex justify-content-between mb-2"><span>Sin reparaciones registradas</span><strong><?=number_format(max(0,$totalAssets-$repairedAssets))?></strong></div>
    <div class="progress" style="height:12px"><div class="progress-bar bg-success" style="width:<?=$totalAssets>0?min(100,(($totalAssets-$repairedAssets)/$totalAssets)*100):0?>%"></div></div>
-   <p class="text-muted small mt-3 mb-0">La ausencia de reparaciones en HH no implica que el activo nunca haya sido reparado fuera del sistema.</p>
+   <p class="text-muted small mt-3 mb-3">La ausencia de reparaciones en HH no implica que el activo nunca haya sido reparado fuera del sistema.</p>
+   <div class="border-top pt-3">
+    <div class="fw-bold mb-2">Equipos por tipo de contrato</div>
+    <?php if ($contractTypeCounts !== []): $contractColorIndex = 0; foreach ($contractTypeCounts as $contractLabel => $contractValue): $contractColorClass = 'contract-fill-' . ($contractColorIndex % 8); ?>
+     <div class="metric-row">
+      <span><?=hhReportEscape($contractLabel)?></span>
+      <div class="metric-track"><div class="metric-fill <?=$contractColorClass?>" style="width:<?=($contractValue/$maxContractTypeCount)*100?>%"></div></div>
+      <strong class="text-end"><?=number_format($contractValue)?></strong>
+     </div>
+    <?php $contractColorIndex++; endforeach; else: ?>
+     <p class="text-muted small mb-0">Sin información de contratos para estos filtros.</p>
+    <?php endif; ?>
+   </div>
   </div></div></div>
  </div>
  
