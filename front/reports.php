@@ -79,6 +79,33 @@ $inventory = array_values(array_filter($baseInventory, static function (array $a
     return ($subtypeFilter === '' || $subtypeFilter === $subtypeKey)
         && ($modelFilter === '' || $modelFilter === $modelKey);
 }));
+
+// Location overview intentionally uses the complete permission-filtered inventory,
+// independent of the default Hand Held view and the detail filters above.
+$locationInventory = Reports::getInventory(null, null, false);
+$assetsByLocation = [];
+foreach ($locationInventory as $locationAsset) {
+    $locationName = trim((string) ($locationAsset['location_name'] ?? ''));
+    if ($locationName === '') {
+        $locationName = 'Sin ubicación';
+    }
+    $assetsByLocation[$locationName][] = $locationAsset;
+}
+$locationSummary = [];
+foreach ($assetsByLocation as $locationName => $locationAssets) {
+    $counts = RepairWorkflow::getDashboardCounts($locationAssets);
+    $locationSummary[] = [
+        'name' => (string) $locationName,
+        'total' => count($locationAssets),
+        'operational' => (int) $counts['free'] + (int) $counts['assigned'],
+        'damaged' => (int) $counts['damaged'],
+        'repair' => (int) $counts['systems'] + (int) $counts['supplier'],
+        'other' => (int) $counts['other'],
+    ];
+}
+usort($locationSummary, static function (array $a, array $b): int {
+    return ($b['total'] <=> $a['total']) ?: strnatcasecmp($a['name'], $b['name']);
+});
 // Los indicadores de puntos solo corresponden al filtro explícito Hand Held.
 $isHandheldView = false;
 if ($typeFilter === 'Phone' && $subtypeFilter !== '') {
@@ -453,6 +480,26 @@ Html::header(__('Dashboard gerencial de activos y reparaciones', 'hh'), $_SERVER
 .hh-reports .metric-fill.warning{background:var(--tblr-warning)}.hh-reports .metric-fill.danger{background:var(--tblr-danger)}.hh-reports .metric-fill.success{background:var(--tblr-success)}
 .hh-reports .rank-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--tblr-border-color);font-size:12px}
 .hh-reports .rank-row:last-child{border-bottom:0}
+.hh-reports .location-chart-row{display:grid;grid-template-columns:minmax(130px,190px) minmax(120px,1fr) 54px;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid var(--tblr-border-color)}
+.hh-reports .location-chart-row:last-child{border-bottom:0}
+.hh-reports .location-chart-name{font-weight:650;overflow-wrap:anywhere}
+.hh-reports .location-stack{display:flex;height:16px;overflow:hidden;border-radius:20px;background:var(--tblr-bg-surface-secondary)}
+.hh-reports .location-segment{height:100%;min-width:0}
+.hh-reports .location-segment.operational{background:var(--tblr-success)}
+.hh-reports .location-segment.damaged{background:var(--tblr-danger)}
+.hh-reports .location-segment.repair{background:var(--tblr-warning)}
+.hh-reports .location-segment.other{background:var(--tblr-muted)}
+.hh-reports .location-total{text-align:right;font-weight:750;font-size:14px}
+.hh-reports .location-breakdown{grid-column:2/4;display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:-6px;color:var(--tblr-muted);font-size:11px}
+.hh-reports .location-legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:11px;color:var(--tblr-muted)}
+.hh-reports .location-legend span{display:inline-flex;align-items:center;gap:6px}
+.hh-reports .location-dot{display:inline-block;width:9px;height:9px;border-radius:50%}
+.hh-reports .location-dot.operational{background:var(--tblr-success)}
+.hh-reports .location-dot.damaged{background:var(--tblr-danger)}
+.hh-reports .location-dot.repair{background:var(--tblr-warning)}
+.hh-reports .location-dot.other{background:var(--tblr-muted)}
+@media(max-width:767px){.hh-reports .location-chart-row{grid-template-columns:minmax(90px,115px) minmax(80px,1fr) 38px;gap:7px}.hh-reports .location-chart-name{font-size:11px}.hh-reports .location-breakdown{grid-column:1/4;margin-top:0;gap:4px 10px}.hh-reports .location-total{font-size:12px}}
+
 .hh-reports .repair-month-bars{display:grid;grid-template-columns:repeat(12,minmax(22px,1fr));gap:8px;align-items:end;height:155px;padding:10px 4px 0}
 .hh-reports .repair-month-col{height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:6px}
 .hh-reports .repair-month-bar{width:min(24px,70%);min-height:2px;border-radius:5px 5px 0 0;background:var(--tblr-primary)}
@@ -568,6 +615,40 @@ Html::header(__('Dashboard gerencial de activos y reparaciones', 'hh'), $_SERVER
    <div class="col-xl-4"><section class="analysis-card"><div class="analysis-head">Activos por tipo de contrato</div><div class="analysis-body"><?php foreach($contractTypeCounts as $label=>$value): ?><div class="metric-row"><span><?=hhReportEscape($label)?></span><div class="metric-track"><div class="metric-fill" style="width:<?=($value/$maxContractTypeCount)*100?>%"></div></div><strong><?=$value?></strong></div><?php endforeach; ?><?php if($contractTypeCounts===[]): ?><p class="text-muted small">Sin información para estos filtros.</p><?php endif; ?></div></section></div>
   </div>
 <?php endif; ?>
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+   <h3 class="card-title mb-0">Activos por ubicación y estado</h3>
+   <span class="text-muted small"><?=number_format(count($locationInventory))?> activos · inventario completo</span>
+  </div>
+  <div class="card-body">
+   <div class="location-legend mb-2">
+    <span><i class="location-dot operational"></i>Operativos</span>
+    <span><i class="location-dot damaged"></i>Dañados</span>
+    <span><i class="location-dot repair"></i>En reparación</span>
+    <span><i class="location-dot other"></i>Otros / sin estado reconocido</span>
+   </div>
+   <?php if ($locationSummary === []): ?>
+    <p class="text-muted small mb-0">No hay activos para mostrar.</p>
+   <?php else: foreach ($locationSummary as $location): $total = max(1, (int)$location['total']); ?>
+    <div class="location-chart-row">
+     <div class="location-chart-name"><?=hhReportEscape($location['name'])?></div>
+     <div class="location-stack" role="img" aria-label="<?=hhReportEscape($location['name'])?>: <?=$location['operational']?> operativos, <?=$location['damaged']?> dañados, <?=$location['repair']?> en reparación, <?=$location['other']?> otros">
+      <?php foreach (['operational','damaged','repair','other'] as $segment): ?>
+       <?php if ((int)$location[$segment] > 0): ?><span class="location-segment <?=$segment?>" style="width:<?=((int)$location[$segment]/$total)*100?>%" title="<?=number_format((int)$location[$segment])?>"></span><?php endif; ?>
+      <?php endforeach; ?>
+     </div>
+     <div class="location-total"><?=number_format((int)$location['total'])?></div>
+     <div class="location-breakdown">
+      <span>Operativos: <strong><?=number_format((int)$location['operational'])?></strong></span>
+      <span>Dañados: <strong><?=number_format((int)$location['damaged'])?></strong></span>
+      <span>Reparación: <strong><?=number_format((int)$location['repair'])?></strong></span>
+      <?php if ((int)$location['other'] > 0): ?><span>Otros: <strong><?=number_format((int)$location['other'])?></strong></span><?php endif; ?>
+     </div>
+    </div>
+   <?php endforeach; endif; ?>
+   <p class="text-muted small mt-3 mb-0">Incluye todos los tipos de activos visibles para tu perfil y las entidades activas; es independiente de los filtros del inventario detallado. Operativos agrupa LIBRE, ASIGNADO, PRÉSTAMO y RESERVADO; reparación agrupa REPARACIÓN Sistemas y REPARACIÓN Proveedor.</p>
+  </div>
+ </div>
 <div class="row g-3 mb-3">
   <div class="col-xl-4"><section class="analysis-card"><div class="analysis-head">Antigüedad del inventario</div><div class="analysis-body">
    <?php foreach($ageBuckets as $label=>$value): $width=($value/$maxAgeBucket)*100; ?><div class="metric-row"><span><?=hhReportEscape($label)?></span><div class="metric-track"><div class="metric-fill <?=$label==='7+ años'?'danger':($label==='5–6 años'?'warning':'')?>" style="width:<?=$width?>%"></div></div><strong class="text-end"><?=$value?></strong></div><?php endforeach; ?>
