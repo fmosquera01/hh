@@ -119,7 +119,7 @@ $locationRepairAnalytics = RepairAnalytics::getExecutedRepairSummary($locationIn
 $locationAgeSummary = [];
 $locationAgeTotals = ['3' => 0, '4' => 0, '5' => 0, '6' => 0, '7_plus' => 0];
 $locationRepairSummary = [];
-$locationToday = new \\DateTimeImmutable('today');
+$locationToday = new \DateTimeImmutable('today');
 foreach ($assetsByLocation as $locationName => $locationAssets) {
     $ageBuckets = ['3' => 0, '4' => 0, '5' => 0, '6' => 0, '7_plus' => 0];
     $repairs = 0;
@@ -129,7 +129,7 @@ foreach ($assetsByLocation as $locationName => $locationAssets) {
         $purchaseDate = trim((string)($locationPurchaseDates[$assetKey] ?? ''));
         if ($purchaseDate !== '' && $purchaseDate !== '0000-00-00') {
             try {
-                $purchase = new \\DateTimeImmutable($purchaseDate);
+                $purchase = new \DateTimeImmutable($purchaseDate);
                 if ($purchase <= $locationToday) {
                     // Completed calendar years: 3 means 3 to less than 4 years.
                     $completedYears = $purchase->diff($locationToday)->y;
