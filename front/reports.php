@@ -290,7 +290,7 @@ $assetTypeCounts = [];
 $assetModelCounts = [];
 $contractTypeCounts = [];
 foreach ($inventory as $asset) {
-    $typeLabel = trim((string) ($asset['type_name'] ?? '')) ?: 'Tipo no especificado';
+    $typeLabel = trim((string) ($asset['subtype_name'] ?? '')) ?: 'Tipo no especificado';
     $modelLabel = trim((string) ($asset['model_name'] ?? '')) ?: 'Modelo no especificado';
     $contractLabels = array_unique(array_filter(array_map(
         'trim',
